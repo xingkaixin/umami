@@ -1,6 +1,6 @@
-import { enUS, fr } from 'date-fns/locale';
+import { enUS, fr, gl } from 'date-fns/locale';
 import { describe, expect, test } from 'vitest';
-import { getDateLocale, getTextDirection } from './lang';
+import { getDateLocale, getTextDirection, languages } from './lang';
 
 describe('getDateLocale', () => {
   test('returns the configured date-fns locale', () => {
@@ -13,6 +13,13 @@ describe('getDateLocale', () => {
 
   test('falls back to en-US when a language has no dateLocale', () => {
     expect(getDateLocale('fo-FO')).toBe(enUS);
+    expect(getDateLocale('si-LK')).toBe(enUS);
+    expect(getDateLocale('ur-PK')).toBe(enUS);
+  });
+
+  test('uses the Galician locale for ga-ES', () => {
+    expect(languages['ga-ES'].label).toBe('Galician (Spain)');
+    expect(getDateLocale('ga-ES')).toBe(gl);
   });
 });
 
