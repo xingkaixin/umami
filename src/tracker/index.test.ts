@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+const addedListeners: Array<{
+  target: EventTarget;
+  type: string;
+  listener: EventListenerOrEventListenerObject;
+  options?: boolean | AddEventListenerOptions;
+}> = [];
+
+const originalPushState = history.pushState.bind(history);
+const originalReplaceState = history.replaceState.bind(history);
+
+function trackEventListeners(target: EventTarget) {
+  const orig = target.addEventListener.bind(target);
+  return vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+    addedListeners.push({ target, type, listener, options });
+    return orig(type, listener, options);
+  });
+}
+
+async function mountTracker(options?: {
+  beforeSendName?: string;
+  fetchImpl?: (...args: any[]) => any;
+}) {
+  const script = document.createElement('script');
+  script.src = 'https://analytics.example.com/script.js';
+  script.dataset.websiteId = 'website-1';
+  if (options?.beforeSendName) {
+    script.dataset.beforeSend = options.beforeSendName;
+  }
+
+  Object.defineProperties(document, {
+    currentScript: { configurable: true, value: script },
+    readyState: { configurable: true, value: 'complete' },
+  });
+
+  const fetchMock = vi.fn(
+    options?.fetchImpl ?? (() => Promise.resolve({ json: () => Promise.resolve({}) })),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+
+  await import('./index');
+  return { fetchMock };
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  trackEventListeners(window);
+  trackEventListeners(document);
+  history.replaceState(null, '', '/');
+});
+
+afterEach(() => {
+  for (const { target, type, listener, options } of addedListeners.splice(0)) {
+    target.removeEventListener(type, listener, options);
+  }
+  history.pushState = originalPushState;
+  history.replaceState = originalReplaceState;
+  delete (window as Window & { umami?: unknown; __testBeforeSend?: unknown }).umami;
+  delete (window as Window & { __testBeforeSend?: unknown }).__testBeforeSend;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('tracker link clicks', () => {
+  test('does not block link navigation waiting for the collector response', async () => {
+    const sent: Array<{ name?: string; keepalive?: boolean }> = [];
+    await mountTracker({
+      fetchImpl: (_url, init) => {
+        const body = JSON.parse(init.body);
+        sent.push({ name: body.payload?.name, keepalive: init.keepalive });
+        return new Promise(() => {});
+      },
+    });
+
+    const link = document.createElement('a');
+    link.href = '#buy';
+    link.setAttribute('data-umami-event', 'buy-click');
+    document.body.appendChild(link);
+
+    let held = false;
+    link.addEventListener('click', e => (held = e.defaultPrevented), { once: true });
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    link.remove();
+
+    await vi.waitFor(() => expect(sent.some(item => item.name === 'buy-click')).toBe(true));
+    expect(held).toBe(false);
+    expect(sent.find(item => item.name === 'buy-click')).toMatchObject({ keepalive: true });
+  });
+
+  test('holds link navigation for promise-like beforeSend hooks without waiting on collector', async () => {
+    const resolvers: Array<(payload: any) => void> = [];
+    const beforeSend = vi.fn((_type, _payload) => ({
+      // biome-ignore lint/suspicious/noThenProperty: intentionally test non-Promise thenable hooks
+      then: (onFulfilled: (value: any) => void) => {
+        resolvers.push(onFulfilled);
+      },
+    }));
+    (window as any).__testBeforeSend = beforeSend;
+
+    const sent: string[] = [];
+    await mountTracker({
+      beforeSendName: '__testBeforeSend',
+      fetchImpl: (_url, init) => {
+        const body = JSON.parse(init.body);
+        if (body.payload?.name) sent.push(body.payload.name);
+        return new Promise(() => {});
+      },
+    });
+
+    // Resolve the initial pageview's beforeSend hook first.
+    resolvers.shift()?.({ website: 'website-1', url: location.href });
+
+    const link = document.createElement('a');
+    link.href = '#checkout';
+    link.setAttribute('data-umami-event', 'checkout-click');
+    document.body.appendChild(link);
+
+    let held = false;
+    link.addEventListener('click', e => (held = e.defaultPrevented), { once: true });
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    link.remove();
+
+    expect(held).toBe(true);
+    expect(sent).toEqual([]);
+    await vi.waitFor(() => expect(resolvers).toHaveLength(1));
+
+    resolvers.shift()?.({ website: 'website-1', url: location.href, name: 'checkout-click' });
+    await vi.waitFor(() => expect(sent).toEqual(['checkout-click']));
+    await vi.waitFor(() => expect(location.hash).toBe('#checkout'));
+  });
+});
+
+describe('tracker popstate navigation', () => {
+  test('tracks page views on popstate, preserves referrer, and ignores hash-only changes', async () => {
+    vi.useFakeTimers();
+    const { fetchMock } = await mountTracker();
+
+    const pageviews = () =>
+      fetchMock.mock.calls
+        .map(([, init]) => JSON.parse(init.body))
+        .filter(req => req.type === 'event' && req.payload?.url && !req.payload?.name)
+        .map(req => ({ url: req.payload.url as string, referrer: req.payload.referrer as string }));
+
+    expect(pageviews()).toHaveLength(1);
+
+    history.pushState(null, '', '/pricing');
+    vi.advanceTimersByTime(350);
+    expect(pageviews()).toHaveLength(2);
+
+    // Simulate browser back navigation firing popstate after the URL changes.
+    originalReplaceState(null, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(350);
+
+    expect(pageviews()).toHaveLength(3);
+    expect(pageviews()[2]).toMatchObject({
+      url: 'http://localhost:3000/',
+      referrer: '/pricing',
+    });
+
+    // Hash-only popstate changes must not record a new pageview.
+    originalReplaceState(null, '', '/#section');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(350);
+    expect(pageviews()).toHaveLength(3);
+  });
+});

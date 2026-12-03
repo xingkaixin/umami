@@ -6,6 +6,7 @@ const domTests = [
   'src/**/*.test.tsx',
   'src/components/**/*.test.ts',
   'src/store/dashboard.test.ts',
+  'src/tracker/**/*.test.ts',
 ];
 
 export default defineConfig({
