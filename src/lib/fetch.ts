@@ -20,10 +20,11 @@ export async function request(
   url: string,
   body?: string,
   headers: object = {},
+  cache: RequestCache = 'no-cache',
 ): Promise<FetchResponse> {
   return fetch(url, {
     method,
-    cache: 'no-cache',
+    cache,
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -41,8 +42,13 @@ export async function request(
   });
 }
 
-export async function httpGet(path: string, params: object = {}, headers: object = {}) {
-  return request('GET', buildPath(path, params), undefined, headers);
+export async function httpGet(
+  path: string,
+  params: object = {},
+  headers: object = {},
+  cache: RequestCache = 'no-cache',
+) {
+  return request('GET', buildPath(path, params), undefined, headers, cache);
 }
 
 export async function httpDelete(path: string, params: object = {}, headers: object = {}) {

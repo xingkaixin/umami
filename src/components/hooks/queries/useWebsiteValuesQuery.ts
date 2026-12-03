@@ -19,7 +19,7 @@ export function useWebsiteValuesQuery({
   const { get, useQuery } = useApi();
   const { locale } = useLocale();
   const { countryNames } = useCountryNames(locale);
-  const { regionNames } = useRegionNames(locale);
+  const { regionNames, isLoaded: regionNamesLoaded } = useRegionNames(locale, type === 'region');
 
   const names = {
     country: countryNames,
@@ -48,15 +48,18 @@ export function useWebsiteValuesQuery({
     }
   };
 
+  const resolvedSearch = getSearch(type, search);
+  const waitForRegions = type === 'region' && Boolean(search) && !regionNamesLoaded;
+
   return useQuery({
-    queryKey: ['websites:values', { websiteId, type, startDate, endDate, search }],
+    queryKey: ['websites:values', { websiteId, type, startDate, endDate, search: resolvedSearch }],
     queryFn: () =>
       get(`/websites/${websiteId}/values`, {
         type,
         startAt: +startDate,
         endAt: +endDate,
-        search: getSearch(type, search),
+        search: resolvedSearch,
       }),
-    enabled: !!(websiteId && type && startDate && endDate),
+    enabled: !!(websiteId && type && startDate && endDate) && !waitForRegions,
   });
 }

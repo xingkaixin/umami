@@ -9,6 +9,7 @@ export async function GET() {
     return new Response('/* telemetry disabled */', {
       headers: {
         'content-type': 'text/javascript',
+        'cache-control': 'public, max-age=86400',
       },
     });
   }
@@ -23,6 +24,7 @@ export async function GET() {
   return new Response(script.replace(/\s\s+/g, ''), {
     headers: {
       'content-type': 'text/javascript',
+      'cache-control': 'public, max-age=86400',
     },
   });
 }
