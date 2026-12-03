@@ -41,7 +41,7 @@ import {
   parseDateRange,
   parseDateValue,
 } from './date';
-import { setHour12 } from './lang';
+import { loadDateLocale, setHour12 } from './lang';
 
 // A fixed instant used across timezone-sensitive tests. All expected date
 // values are recomputed with the same date-fns helpers the implementation
@@ -462,7 +462,8 @@ describe('formatDate clock format', () => {
     setHour12(undefined);
   });
 
-  test('follows the locale by default', () => {
+  test('follows the locale by default', async () => {
+    await loadDateLocale('de-DE');
     expect(formatDate(date, 'p')).toBe('1:05 PM');
     expect(formatDate(date, 'p', 'de-DE')).toBe('13:05');
   });
@@ -473,7 +474,8 @@ describe('formatDate clock format', () => {
     expect(formatDate(date, 'PPpp')).toBe('Oct 1, 2026, 13:05:09');
   });
 
-  test('forces 12-hour time', () => {
+  test('forces 12-hour time', async () => {
+    await loadDateLocale('de-DE');
     setHour12(true);
     expect(formatDate(date, 'p', 'de-DE')).toBe('1:05 nachm.');
   });

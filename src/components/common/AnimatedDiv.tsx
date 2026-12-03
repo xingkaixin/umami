@@ -1,3 +1,5 @@
-import { motion } from 'motion/react';
+import type { HTMLAttributes } from 'react';
 
-export const AnimatedDiv = motion.div;
+export function AnimatedDiv(props: HTMLAttributes<HTMLDivElement>) {
+  return <div {...props} />;
+}

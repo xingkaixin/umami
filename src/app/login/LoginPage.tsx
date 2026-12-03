@@ -2,7 +2,7 @@
 import { Column, Loading } from '@umami/react-zen';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { useLoginQuery } from '@/components/hooks';
+import { useLoginQuery } from '@/components/hooks/queries/useLoginQuery';
 import { LoginForm } from './LoginForm';
 import type { PropsWithChildren } from 'react';
 

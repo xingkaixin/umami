@@ -14,7 +14,8 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { OtpInput } from '@/components/common/OtpInput';
-import { useMessages, useTwoFactorVerifyMutation } from '@/components/hooks';
+import { useTwoFactorVerifyMutation } from '@/components/hooks/queries/useTwoFactorVerifyMutation';
+import { useMessages } from '@/components/hooks/useMessages';
 import { Logo } from '@/components/svg';
 import { setClientAuthToken } from '@/lib/client';
 import { setUser } from '@/store/app';

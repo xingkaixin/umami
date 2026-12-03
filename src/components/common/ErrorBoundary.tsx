@@ -1,7 +1,7 @@
 import { Button, Column } from '@umami/react-zen';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ErrorBoundary as Boundary } from 'react-error-boundary';
-import { useMessages } from '@/components/hooks';
+import { useMessages } from '@/components/hooks/useMessages';
 
 const logError = (error: unknown, info: ErrorInfo) => {
   // eslint-disable-next-line no-console

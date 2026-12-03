@@ -4,8 +4,7 @@ import { RouterProvider, ZenProvider } from '@umami/react-zen';
 import { NextIntlClientProvider } from 'next-intl';
 import { useEffect } from 'react';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { useLocale } from '@/components/hooks';
-import 'chartjs-adapter-date-fns';
+import { useLocale } from '@/components/hooks/useLocale';
 // Keep global styles in the client graph so vinext includes them in the initial HTML.
 import '@umami/react-zen/styles.full.css';
 import './global.css';

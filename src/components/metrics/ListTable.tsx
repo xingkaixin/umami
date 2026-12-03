@@ -1,14 +1,14 @@
 import { Column, Grid, Row, Text } from '@umami/react-zen';
-import { useSpring, useTransform } from 'motion/react';
-import { type ReactNode, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { List, type RowComponentProps } from 'react-window';
-import { AnimatedDiv } from '@/components/common/AnimatedDiv';
+import { AnimatedNumber } from '@/components/common/AnimatedNumber';
 import { Empty } from '@/components/common/Empty';
 import { useMessages, useMobile } from '@/components/hooks';
 import { useReducedMotion } from '@/components/hooks/useReducedMotion';
 import { formatLongNumber } from '@/lib/format';
 
 const ITEM_SIZE = 30;
+const formatPercent = (n: number) => `${n?.toFixed?.(0)}%`;
 
 interface ListData {
   label: string;
@@ -115,20 +115,8 @@ const AnimatedRow = ({
   isPhone,
 }) => {
   const y = !Number.isNaN(value) ? value : 0;
-  const ySpring = useSpring(0, { stiffness: 170, damping: 26 });
-  const widthSpring = useSpring(0, { stiffness: 170, damping: 26 });
-  const yText = useTransform(ySpring, n => (formatCount ? formatCount(n) : formatLongNumber(n)));
-  const widthText = useTransform(widthSpring, n => `${n?.toFixed?.(0)}%`);
-
-  useEffect(() => {
-    if (animate) {
-      ySpring.set(y);
-      widthSpring.set(percent);
-    } else {
-      ySpring.jump(y);
-      widthSpring.jump(percent);
-    }
-  }, [y, percent, animate, ySpring, widthSpring]);
+  const pct = !Number.isNaN(percent) ? percent : 0;
+  const formatter = formatCount || formatLongNumber;
 
   return (
     <Grid
@@ -151,9 +139,7 @@ const AnimatedRow = ({
       >
         {change}
         <Text weight="bold">
-          <AnimatedDiv title={String(value)}>
-            {animate ? yText : formatCount ? formatCount(y) : formatLongNumber(y)}
-          </AnimatedDiv>
+          <AnimatedNumber value={y} format={formatter} animate={animate} title={String(value)} />
         </Text>
       </Row>
       {showPercentage && (
@@ -166,7 +152,7 @@ const AnimatedRow = ({
           color="muted"
           paddingLeft="3"
         >
-          <AnimatedDiv>{animate ? widthText : `${percent?.toFixed?.(0)}%`}</AnimatedDiv>
+          <AnimatedNumber value={pct} format={formatPercent} animate={animate} />
         </Row>
       )}
     </Grid>
