@@ -166,4 +166,28 @@ describe('tracker popstate navigation', () => {
     vi.advanceTimersByTime(350);
     expect(pageviews()).toHaveLength(3);
   });
+
+  test('captures each navigation URL and referrer when popstate fires within 300ms of pushState', async () => {
+    vi.useFakeTimers();
+    const { fetchMock } = await mountTracker();
+
+    const pageviews = () =>
+      fetchMock.mock.calls
+        .map(([, init]) => JSON.parse(init.body))
+        .filter(req => req.type === 'event' && req.payload?.url && !req.payload?.name)
+        .map(req => ({ url: req.payload.url as string, referrer: req.payload.referrer as string }));
+
+    history.pushState(null, '', '/pricing');
+    vi.advanceTimersByTime(100);
+
+    originalReplaceState(null, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(400);
+
+    expect(pageviews()).toEqual([
+      { url: 'http://localhost:3000/', referrer: '' },
+      { url: 'http://localhost:3000/pricing', referrer: '/' },
+      { url: 'http://localhost:3000/', referrer: '/pricing' },
+    ]);
+  });
 });

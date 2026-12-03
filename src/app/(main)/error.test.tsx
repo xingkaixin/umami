@@ -33,3 +33,23 @@ test('renders an alert with digest and triggers reset when clicking refresh', ()
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(reset).toHaveBeenCalledTimes(1);
 });
+
+test('reloads the page when vinext renders error.tsx without a reset prop', () => {
+  const reload = vi.fn();
+  const originalLocation = window.location;
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: { ...originalLocation, reload },
+  });
+
+  try {
+    render(<RouteError error={new Error('Server failure')} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    });
+  }
+});

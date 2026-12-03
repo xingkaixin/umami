@@ -216,3 +216,99 @@ test('returns entry and exit pages, a complete funnel and scroll depth', async (
     scroll: { totalSessions: 1, buckets: [expect.objectContaining({ depth: 80 })] },
   });
 });
+
+test('keeps custom-event duration and non-bounce under referrer filter and breakdown, and classifies null-source revenue as direct', async () => {
+  const isolatedSite = crypto.randomUUID();
+  const s1 = crypto.randomUUID();
+  const v1 = crypto.randomUUID();
+  const s2 = crypto.randomUUID();
+  const v2 = crypto.randomUUID();
+
+  await getDatabase()
+    .insert(website)
+    .values({ id: isolatedSite, name: 'Isolated', domain: 'isolated.example.com' });
+  await q.createSession({
+    id: s1,
+    websiteId: isolatedSite,
+    browser: 'Chrome',
+    createdAt: new Date('2026-08-12T10:00:00Z'),
+  });
+  await q.createSession({
+    id: s2,
+    websiteId: isolatedSite,
+    browser: 'Chrome',
+    createdAt: new Date('2026-08-12T11:00:00Z'),
+  });
+
+  // Single-page search landing followed 12s later by a custom event with no referrer.
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s1,
+    visitId: v1,
+    eventType: 1,
+    hostname: 'isolated.example.com',
+    urlPath: '/landing',
+    referrerDomain: 'google.com',
+    createdAt: new Date('2026-08-12T10:00:00Z'),
+  });
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s1,
+    visitId: v1,
+    eventType: 2,
+    hostname: 'isolated.example.com',
+    urlPath: '/landing',
+    eventName: 'signup',
+    createdAt: new Date('2026-08-12T10:00:12Z'),
+  });
+
+  // Direct visit (null referrer_domain and url_query in D1) with revenue.
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s2,
+    visitId: v2,
+    eventType: 1,
+    hostname: 'isolated.example.com',
+    urlPath: '/checkout',
+    createdAt: new Date('2026-08-12T11:00:00Z'),
+  });
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s2,
+    visitId: v2,
+    eventType: 2,
+    hostname: 'isolated.example.com',
+    urlPath: '/checkout',
+    eventName: 'purchase',
+    eventData: { revenue: 42, currency: 'USD' },
+    createdAt: new Date('2026-08-12T11:00:05Z'),
+  });
+
+  const filteredStats = (await q.getWebsiteStats(isolatedSite, {
+    ...filters,
+    referrer: 'google.com',
+  })) as unknown as q.WebsiteStatsData;
+  expect(filteredStats).toMatchObject({
+    pageviews: 1,
+    visitors: 1,
+    visits: 1,
+    bounces: 0,
+    totaltime: 12,
+  });
+
+  const breakdown = await q.getBreakdown(isolatedSite, { ...dates, fields: ['referrer'] }, {});
+  expect(breakdown).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        referrer: 'google.com',
+        views: 1,
+        visits: 1,
+        bounces: 0,
+        totaltime: 12,
+      }),
+    ]),
+  );
+
+  const revenueChannels = await getRevenueMetrics(isolatedSite, revenueParams, {}, 'channel');
+  expect(revenueChannels).toEqual([{ name: 'direct', value: 42 }]);
+});

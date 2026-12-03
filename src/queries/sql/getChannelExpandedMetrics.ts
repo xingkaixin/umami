@@ -38,7 +38,7 @@ export async function getChannelExpandedMetrics(
     });
   const bounceQuery =
     filters.excludeBounce !== true
-      ? `sum(case when visit_stats.c = 1 and visit_stats.has_custom_event = 0 then 1 else 0 end) as "bounces",`
+      ? `sum(case when visit_stats.c = 1 and visit_activity.has_custom_event = 0 then 1 else 0 end) as "bounces",`
       : '0 as "bounces",';
 
   return rawQuery(
@@ -56,14 +56,13 @@ export async function getChannelExpandedMetrics(
             website_event.visit_id,
             website_event.hostname,
             website_event.event_id,
-            website_event.event_type,
             website_event.created_at
         from website_event
         ${cohortQuery}
         ${excludeBounceQuery}
         ${joinSessionQuery}
         where website_event.website_id = {{websiteId}}
-          and website_event.event_type != ${EVENT_TYPE.performance}
+          and website_event.event_type NOT IN (2, 5)
           ${dateQuery}
           ${filterQuery}),
   
@@ -85,7 +84,6 @@ export async function getChannelExpandedMetrics(
             session_id,
             visit_id,
             event_id,
-            event_type,
             created_at
         from prefix),
 
@@ -104,7 +102,6 @@ export async function getChannelExpandedMetrics(
               order by case when name != '' then 0 else 1 end, created_at, event_id
             ) as row_num
           from channels
-          where event_type != ${EVENT_TYPE.customEvent}
         ) as ranked_channels
         where row_num = 1),
 
@@ -112,13 +109,22 @@ export async function getChannelExpandedMetrics(
         select
           session_id,
           visit_id,
-          sum(case when event_type NOT IN (2, 5) then 1 else 0 end) as c,
+          count(*) as c
+        from prefix
+        group by session_id, visit_id),
+
+      visit_activity as (
+        select
+          session_id,
+          visit_id,
           min(created_at) as min_time,
           max(created_at) as max_time,
           max(case when event_type = ${EVENT_TYPE.customEvent} then 1 else 0 end) as has_custom_event
-        from prefix
-        group by session_id, visit_id
-        having sum(case when event_type NOT IN (2, 5) then 1 else 0 end) > 0)
+        from website_event
+        where website_id = {{websiteId}}
+          and event_type != ${EVENT_TYPE.performance}
+          ${dateQuery}
+        group by session_id, visit_id)
 
       select
         visit_channels.name,
@@ -126,11 +132,14 @@ export async function getChannelExpandedMetrics(
         count(distinct visit_stats.session_id) as "visitors",
         count(distinct visit_stats.visit_id) as "visits",
         ${bounceQuery}
-        sum(${getTimestampDiffSQL('visit_stats.min_time', 'visit_stats.max_time')}) as "totaltime"
+        sum(${getTimestampDiffSQL('visit_activity.min_time', 'visit_activity.max_time')}) as "totaltime"
       from visit_stats
       join visit_channels
         on visit_channels.session_id = visit_stats.session_id
         and visit_channels.visit_id = visit_stats.visit_id
+      join visit_activity
+        on visit_activity.session_id = visit_stats.session_id
+        and visit_activity.visit_id = visit_stats.visit_id
       group by visit_channels.name
       order by visitors desc, visits desc
       `,

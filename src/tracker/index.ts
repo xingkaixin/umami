@@ -316,7 +316,9 @@ type MetricEntry = PerformanceEntry & {
     currentUrl = normalized;
 
     if (autoPageview) {
-      setTimeout(track, delayDuration);
+      const url = currentUrl;
+      const referrer = stripOrigin(currentRef);
+      setTimeout(() => track({ ...getPayload(), url, referrer }), delayDuration);
     }
   };
 

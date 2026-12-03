@@ -51,16 +51,18 @@ describe('getWebsiteStats single-pass bounce and duration', () => {
     expect(query).not.toContain('left join (');
   });
 
-  test('keeps the single grouped pass when event filters are present', async () => {
+  test('joins visit-level custom events and duration when event filters are present', async () => {
     const { getWebsiteStats, rawQueryMock } = await loadModule();
 
-    await getWebsiteStats('website-1', { path: '/pricing' } as any);
+    await getWebsiteStats('website-1', { referrer: 'google.com' } as any);
 
     const [query] = rawQueryMock.mock.calls[0];
 
-    expect(query).toContain('t.c = 1 and t.has_custom_event = 0');
-    expect(query).toContain('website_event.event_type != 5');
-    expect(query).not.toContain('left join (');
+    expect(query).toContain('t.c = 1 and v.has_custom_event = 0');
+    expect(query).toContain('join (');
+    expect(query).toContain('min(created_at) as "min_time"');
+    expect(query).toContain('max(created_at) as "max_time"');
+    expect(query).toContain('and event_type != 5');
   });
 });
 
@@ -73,6 +75,5 @@ describe('getWebsiteStats excludeBounce path', () => {
     const [query] = rawQueryMock.mock.calls[0];
 
     expect(query).toContain('0 as "bounces"');
-    expect(query).not.toContain('left join (');
   });
 });

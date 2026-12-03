@@ -2,7 +2,7 @@
 import { Button, Column, Text } from '@umami/react-zen';
 import { useMessages } from '@/components/hooks';
 
-export default function RouteError({ error, reset }: { error: unknown; reset: () => void }) {
+export default function RouteError({ error, reset }: { error: unknown; reset?: () => void }) {
   const { t, messages, labels } = useMessages();
   const digest = error instanceof Error ? (error as Error & { digest?: string }).digest : undefined;
 
@@ -17,7 +17,9 @@ export default function RouteError({ error, reset }: { error: unknown; reset: ()
     >
       <h1>{t(messages.error)}</h1>
       {digest && <Text color="muted">{digest}</Text>}
-      <Button onPress={() => reset()}>{t(labels.refresh)}</Button>
+      <Button onPress={() => (typeof reset === 'function' ? reset() : window.location.reload())}>
+        {t(labels.refresh)}
+      </Button>
     </Column>
   );
 }

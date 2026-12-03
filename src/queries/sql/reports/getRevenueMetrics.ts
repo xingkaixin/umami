@@ -179,8 +179,8 @@ export async function getRevenueMetrics(
               utm_medium like '%ppc%' OR
               utm_medium like '%retargeting%' OR
               utm_medium like '%paid%' then 'paid' else 'organic' end AS prefix,
-        referrer_domain,
-        url_query,
+        coalesce(referrer_domain, '') as referrer_domain,
+        coalesce(url_query, '') as url_query,
         utm_medium,
         utm_source,
         hostname,

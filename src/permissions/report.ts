@@ -33,14 +33,6 @@ export async function canViewReport(auth: Auth, report: Report | null) {
     return true;
   }
 
-  // The creator keeps direct access only while they can still view the website.
-  if (
-    auth.user?.id === report.userId &&
-    (await canViewWebsite({ user: auth.user }, report.websiteId))
-  ) {
-    return true;
-  }
-
   const section = getReportSection(report.type);
 
   if (section) {
