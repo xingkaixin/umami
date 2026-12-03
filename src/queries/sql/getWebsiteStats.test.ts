@@ -64,6 +64,17 @@ describe('getWebsiteStats single-pass bounce and duration', () => {
     expect(query).toContain('max(created_at) as "max_time"');
     expect(query).toContain('and event_type != 5');
   });
+
+  test('joins visit-level custom events and duration when eventType filter is present', async () => {
+    const { getWebsiteStats, rawQueryMock } = await loadModule();
+
+    await getWebsiteStats('website-1', { eventType: 1 } as any);
+
+    const [query] = rawQueryMock.mock.calls[0];
+
+    expect(query).toContain('t.c = 1 and v.has_custom_event = 0');
+    expect(query).toContain('join (');
+  });
 });
 
 describe('getWebsiteStats excludeBounce path', () => {

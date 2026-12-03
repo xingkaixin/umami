@@ -24,8 +24,10 @@ export async function getWebsiteStats(
 
   const { excludeBounce } = filters;
   const hasEventFilters =
-    Object.keys(filters).some(key => EVENT_COLUMNS.includes(key.replace(/\d+$/, ''))) ||
-    !!filters.eventPropertyFilters?.length;
+    Object.keys(filters).some(key => {
+      const base = key.replace(/\d+$/, '');
+      return base === 'eventType' || EVENT_COLUMNS.includes(base);
+    }) || !!filters.eventPropertyFilters?.length;
 
   if (!hasEventFilters) {
     return rawQuery(

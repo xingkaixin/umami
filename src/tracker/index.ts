@@ -300,6 +300,8 @@ type MetricEntry = PerformanceEntry & {
 
   /* Event handlers */
 
+  let navigationSeq = 0;
+
   const trackUrlChange = (url?: string | URL | null) => {
     if (!url) return;
 
@@ -316,9 +318,19 @@ type MetricEntry = PerformanceEntry & {
     currentUrl = normalized;
 
     if (autoPageview) {
-      const url = currentUrl;
+      const seq = ++navigationSeq;
+      const targetUrl = currentUrl;
       const referrer = stripOrigin(currentRef);
-      setTimeout(() => track({ ...getPayload(), url, referrer }), delayDuration);
+      setTimeout(
+        () =>
+          track({
+            ...getPayload(),
+            url: targetUrl,
+            referrer,
+            title: seq === navigationSeq ? document.title : undefined,
+          }),
+        delayDuration,
+      );
     }
   };
 

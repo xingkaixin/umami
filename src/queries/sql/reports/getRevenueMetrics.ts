@@ -190,7 +190,6 @@ export async function getRevenueMetrics(
     channels AS (
       select
         case
-          when referrer_domain = '' and url_query = '' then 'direct'
           when ${getContainsAnySQL('url_query', PAID_AD_PARAMS)} then 'paidAds'
           when ${getContainsAnySQL('utm_medium', ['referral', 'app', 'link'])} then 'referral'
           when utm_medium like '%affiliate%' then 'affiliate'
@@ -202,6 +201,7 @@ export async function getRevenueMetrics(
           when ${getContainsAnySQL('referrer_domain', SHOPPING_DOMAINS)} or utm_medium like '%shop%' then concat(prefix, 'Shopping')
           when ${getContainsAnySQL('referrer_domain', VIDEO_DOMAINS)} or utm_medium like '%video%' then concat(prefix, 'Video')
           when referrer_domain != (case when substr(hostname, 1, 4) = 'www.' then substr(hostname, 5) else hostname end) and referrer_domain != '' then 'referral'
+          when referrer_domain = '' and url_query = '' then 'direct'
           else 'Unknown' end AS "name",
         value
       from revenue_prefix)

@@ -223,6 +223,8 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
   const v1 = crypto.randomUUID();
   const s2 = crypto.randomUUID();
   const v2 = crypto.randomUUID();
+  const s3 = crypto.randomUUID();
+  const v3 = crypto.randomUUID();
 
   await getDatabase()
     .insert(website)
@@ -238,6 +240,12 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
     websiteId: isolatedSite,
     browser: 'Chrome',
     createdAt: new Date('2026-08-12T11:00:00Z'),
+  });
+  await q.createSession({
+    id: s3,
+    websiteId: isolatedSite,
+    browser: 'Chrome',
+    createdAt: new Date('2026-08-12T12:00:00Z'),
   });
 
   // Single-page search landing followed 12s later by a custom event with no referrer.
@@ -284,6 +292,29 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
     createdAt: new Date('2026-08-12T11:00:05Z'),
   });
 
+  // UTM-only email visit (null referrer_domain and url_query in D1) with revenue.
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s3,
+    visitId: v3,
+    eventType: 1,
+    hostname: 'isolated.example.com',
+    urlPath: '/promo',
+    utmMedium: 'email',
+    createdAt: new Date('2026-08-12T12:00:00Z'),
+  });
+  await q.saveEvent({
+    websiteId: isolatedSite,
+    sessionId: s3,
+    visitId: v3,
+    eventType: 2,
+    hostname: 'isolated.example.com',
+    urlPath: '/promo',
+    eventName: 'purchase',
+    eventData: { revenue: 18, currency: 'USD' },
+    createdAt: new Date('2026-08-12T12:00:03Z'),
+  });
+
   const filteredStats = (await q.getWebsiteStats(isolatedSite, {
     ...filters,
     referrer: 'google.com',
@@ -294,6 +325,18 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
     visits: 1,
     bounces: 0,
     totaltime: 12,
+  });
+
+  const eventTypeStats = (await q.getWebsiteStats(isolatedSite, {
+    ...filters,
+    eventType: 1,
+  } as any)) as unknown as q.WebsiteStatsData;
+  expect(eventTypeStats).toMatchObject({
+    pageviews: 3,
+    visitors: 3,
+    visits: 3,
+    bounces: 0,
+    totaltime: 20,
   });
 
   const breakdown = await q.getBreakdown(isolatedSite, { ...dates, fields: ['referrer'] }, {});
@@ -310,5 +353,8 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
   );
 
   const revenueChannels = await getRevenueMetrics(isolatedSite, revenueParams, {}, 'channel');
-  expect(revenueChannels).toEqual([{ name: 'direct', value: 42 }]);
+  expect(revenueChannels).toEqual([
+    { name: 'direct', value: 42 },
+    { name: 'email', value: 18 },
+  ]);
 });

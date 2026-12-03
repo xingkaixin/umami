@@ -167,27 +167,34 @@ describe('tracker popstate navigation', () => {
     expect(pageviews()).toHaveLength(3);
   });
 
-  test('captures each navigation URL and referrer when popstate fires within 300ms of pushState', async () => {
+  test('captures each navigation URL and referrer and omits stale title when popstate fires within 300ms of pushState', async () => {
     vi.useFakeTimers();
+    document.title = 'Home';
     const { fetchMock } = await mountTracker();
 
     const pageviews = () =>
       fetchMock.mock.calls
         .map(([, init]) => JSON.parse(init.body))
         .filter(req => req.type === 'event' && req.payload?.url && !req.payload?.name)
-        .map(req => ({ url: req.payload.url as string, referrer: req.payload.referrer as string }));
+        .map(req => ({
+          url: req.payload.url as string,
+          referrer: req.payload.referrer as string,
+          title: req.payload.title as string | undefined,
+        }));
 
     history.pushState(null, '', '/pricing');
+    document.title = 'Pricing';
     vi.advanceTimersByTime(100);
 
     originalReplaceState(null, '', '/');
+    document.title = 'Home';
     window.dispatchEvent(new PopStateEvent('popstate'));
     vi.advanceTimersByTime(400);
 
     expect(pageviews()).toEqual([
-      { url: 'http://localhost:3000/', referrer: '' },
-      { url: 'http://localhost:3000/pricing', referrer: '/' },
-      { url: 'http://localhost:3000/', referrer: '/pricing' },
+      { url: 'http://localhost:3000/', referrer: '', title: 'Home' },
+      { url: 'http://localhost:3000/pricing', referrer: '/', title: undefined },
+      { url: 'http://localhost:3000/', referrer: '/pricing', title: 'Home' },
     ]);
   });
 });
