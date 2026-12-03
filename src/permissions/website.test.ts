@@ -336,4 +336,18 @@ describe('canTransferWebsiteToTeam', () => {
       canTransferWebsiteToTeam({ user: normalUser }, 'website-1', 'team-1'),
     ).resolves.toBe(false);
   });
+
+  test('denies a globally view-only owner across update, delete and transfers', async () => {
+    vi.mocked(getWebsite).mockResolvedValue({ userId: 'user-2', teamId: 'team-1' } as any);
+    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
+
+    await expect(canUpdateWebsite({ user: viewOnlyUser }, 'website-1')).resolves.toBe(false);
+    await expect(canDeleteWebsite({ user: viewOnlyUser }, 'website-1')).resolves.toBe(false);
+    await expect(
+      canTransferWebsiteToUser({ user: viewOnlyUser }, 'website-1', 'user-2'),
+    ).resolves.toBe(false);
+    await expect(
+      canTransferWebsiteToTeam({ user: viewOnlyUser }, 'website-1', 'team-1'),
+    ).resolves.toBe(false);
+  });
 });

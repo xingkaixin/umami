@@ -1,9 +1,11 @@
 import { expect, test, vi } from 'vitest';
 import { ENTITY_TYPE } from '@/lib/constants';
-import { canViewReport, getReportSection } from './report';
-import { canViewWebsite } from './website';
+import { canDeleteReport, canUpdateReport, canViewReport, getReportSection } from './report';
+import { canDeleteWebsite, canUpdateWebsite, canViewWebsite } from './website';
 
 vi.mock('./website', () => ({
+  canDeleteWebsite: vi.fn(),
+  canUpdateWebsite: vi.fn(),
   canViewWebsite: vi.fn(),
 }));
 
@@ -138,4 +140,21 @@ test('canViewReport ignores a share token sent with an unrelated session', async
     ),
   ).resolves.toBe(false);
   expect(canViewWebsite).toHaveBeenCalledWith({ user }, 'website-1');
+});
+
+test('saved report creator loses access once they lose access to the website', async () => {
+  const creator = { id: 'owner-1', username: 'owner', role: 'user', isAdmin: false };
+  const report = {
+    id: 'report-1',
+    userId: 'owner-1',
+    websiteId: 'website-1',
+    type: 'funnel',
+  } as any;
+  vi.mocked(canViewWebsite).mockReset().mockResolvedValue(false);
+  vi.mocked(canUpdateWebsite).mockReset().mockResolvedValue(false);
+  vi.mocked(canDeleteWebsite).mockReset().mockResolvedValue(false);
+
+  await expect(canViewReport({ user: creator }, report)).resolves.toBe(false);
+  await expect(canUpdateReport({ user: creator }, report)).resolves.toBe(false);
+  await expect(canDeleteReport({ user: creator }, report)).resolves.toBe(false);
 });

@@ -90,7 +90,12 @@ export async function canViewWebsiteSection(
     return true;
   }
 
-  return sections.some(key => shareToken.parameters?.[key] === true);
+  // Section flags on a board share never unlock the excluded sections.
+  return sections.some(
+    key =>
+      shareToken.parameters?.[key] === true &&
+      !(isBoardShare(auth) && BOARD_SHARE_EXCLUDED_SECTIONS.includes(key)),
+  );
 }
 
 // Board components only render aggregates, so board shares cannot read individual rows.
@@ -128,7 +133,9 @@ export async function canViewSharedWebsiteFilters(
 
   const { shareToken } = auth || {};
 
-  return shareTokenIncludesWebsite(auth, websiteId) && shareToken?.parameters?.allowFilter !== false;
+  return (
+    shareTokenIncludesWebsite(auth, websiteId) && shareToken?.parameters?.allowFilter !== false
+  );
 }
 
 export async function canViewAuthenticatedWebsite(

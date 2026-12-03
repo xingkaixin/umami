@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { hashApiToken, isReadOnlyApiRequest } from '@/lib/api-token';
-import { SHARE_TOKEN_HEADER, SHARE_TOKEN_TYPE } from '@/lib/constants';
+import {
+  ENTITY_TYPE,
+  PERMISSIONS,
+  ROLES,
+  SHARE_TOKEN_HEADER,
+  SHARE_TOKEN_TYPE,
+} from '@/lib/constants';
 import { hash } from '@/lib/crypto';
 import { parseSecureToken, parseToken } from '@/lib/jwt';
 import { getApiTokenByHash, touchApiTokenLastUsed } from '@/queries/drizzle/apiToken';
+import { getBoard, getBoardShareEntityRecords } from '@/queries/drizzle/board';
 import { getShare } from '@/queries/drizzle/share';
+import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getUser } from '@/queries/drizzle/user';
-import { checkAuth, parseShareToken } from './auth';
+import { checkAuth, hasPermission, parseShareToken } from './auth';
 
 vi.mock('@/lib/jwt', () => ({
   parseSecureToken: vi.fn(),
@@ -18,8 +26,17 @@ vi.mock('@/queries/drizzle/apiToken', () => ({
   touchApiTokenLastUsed: vi.fn(),
 }));
 
+vi.mock('@/queries/drizzle/board', () => ({
+  getBoard: vi.fn(),
+  getBoardShareEntityRecords: vi.fn(),
+}));
+
 vi.mock('@/queries/drizzle/share', () => ({
   getShare: vi.fn(),
+}));
+
+vi.mock('@/queries/drizzle/teamUser', () => ({
+  getUserTeamIds: vi.fn(),
 }));
 
 vi.mock('@/queries/drizzle/user', () => ({
@@ -168,6 +185,162 @@ describe('parseShareToken', () => {
       parameters: { overview: true },
     });
   });
+
+  test('re-scopes board share tokens to current board entities and team ownership', async () => {
+    vi.mocked(parseToken).mockReturnValue({
+      type: SHARE_TOKEN_TYPE,
+      shareId: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      boardId: 'board-1',
+      websiteIds: ['site-keep', 'site-removed', 'site-other-team'],
+      pixelIds: ['pixel-1'],
+      linkIds: ['link-1'],
+      parameters: {},
+    } as any);
+    vi.mocked(getShare).mockResolvedValue({
+      id: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      entityId: 'board-1',
+      parameters: {},
+    } as any);
+    vi.mocked(getBoard).mockResolvedValue({
+      id: 'board-1',
+      type: 'mixed',
+      teamId: 'team-1',
+      userId: null,
+      parameters: {
+        rows: [
+          {
+            id: 'r1',
+            columns: [
+              {
+                id: 'c1',
+                component: { type: 'WebsiteOverview', props: { websiteId: 'site-keep' } },
+              },
+              {
+                id: 'c2',
+                component: { type: 'WebsiteOverview', props: { websiteId: 'site-other-team' } },
+              },
+              { id: 'c3', component: { type: 'PixelOverview', props: { pixelId: 'pixel-1' } } },
+            ],
+          },
+        ],
+      },
+    } as any);
+    vi.mocked(getBoardShareEntityRecords).mockResolvedValue({
+      websites: [
+        { id: 'site-keep', userId: null, teamId: 'team-1' },
+        { id: 'site-other-team', userId: null, teamId: 'team-2' },
+      ],
+      pixels: [{ id: 'pixel-1', userId: null, teamId: 'team-1' }],
+      links: [],
+    });
+
+    const parsed = await parseShareToken(shareRequest());
+
+    expect(parsed).toMatchObject({
+      boardId: 'board-1',
+      websiteIds: ['site-keep'],
+      pixelIds: ['pixel-1'],
+      linkIds: [],
+    });
+  });
+
+  test('re-scopes personal board share tokens using the owner current team access', async () => {
+    vi.mocked(parseToken).mockReturnValue({
+      type: SHARE_TOKEN_TYPE,
+      shareId: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      boardId: 'board-1',
+      websiteIds: ['site-owned', 'site-team-ok', 'site-team-lost'],
+      pixelIds: [],
+      linkIds: [],
+      parameters: {},
+    } as any);
+    vi.mocked(getShare).mockResolvedValue({
+      id: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      entityId: 'board-1',
+      parameters: {},
+    } as any);
+    vi.mocked(getBoard).mockResolvedValue({
+      id: 'board-1',
+      type: 'mixed',
+      teamId: null,
+      userId: 'owner-1',
+      parameters: {
+        rows: [
+          {
+            id: 'r1',
+            columns: [
+              {
+                id: 'c1',
+                component: { type: 'WebsiteOverview', props: { websiteId: 'site-owned' } },
+              },
+              {
+                id: 'c2',
+                component: { type: 'WebsiteOverview', props: { websiteId: 'site-team-ok' } },
+              },
+              {
+                id: 'c3',
+                component: { type: 'WebsiteOverview', props: { websiteId: 'site-team-lost' } },
+              },
+            ],
+          },
+        ],
+      },
+    } as any);
+    vi.mocked(getBoardShareEntityRecords).mockResolvedValue({
+      websites: [
+        { id: 'site-owned', userId: 'owner-1', teamId: null },
+        { id: 'site-team-ok', userId: null, teamId: 'team-1' },
+        { id: 'site-team-lost', userId: null, teamId: 'team-2' },
+      ],
+      pixels: [],
+      links: [],
+    });
+    vi.mocked(getUser).mockResolvedValue({
+      id: 'owner-1',
+      username: 'owner',
+      role: ROLES.user,
+    } as any);
+    vi.mocked(getUserTeamIds).mockResolvedValue(['team-1']);
+
+    const parsed = await parseShareToken(shareRequest());
+
+    expect(parsed).toMatchObject({
+      websiteIds: ['site-owned', 'site-team-ok'],
+    });
+  });
+
+  test('returns empty board entity ids when the board or owner no longer exists', async () => {
+    vi.mocked(parseToken).mockReturnValue({
+      type: SHARE_TOKEN_TYPE,
+      shareId: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      boardId: 'board-1',
+      websiteIds: ['site-1'],
+      parameters: {},
+    } as any);
+    vi.mocked(getShare).mockResolvedValue({
+      id: 'share-board',
+      shareType: ENTITY_TYPE.board,
+      entityId: 'board-1',
+      parameters: {},
+    } as any);
+    vi.mocked(getBoard).mockResolvedValue(null);
+
+    expect(await parseShareToken(shareRequest())).toMatchObject({
+      websiteIds: [],
+      pixelIds: [],
+      linkIds: [],
+    });
+  });
+});
+
+test('hasPermission returns a boolean synchronously', () => {
+  expect(hasPermission(ROLES.user, PERMISSIONS.websiteUpdate)).toBe(true);
+  expect(hasPermission(ROLES.viewOnly, PERMISSIONS.websiteUpdate)).toBe(false);
 });
 
 describe('API token auth and read-only policy', () => {
@@ -244,5 +417,37 @@ describe('API token auth and read-only policy', () => {
     expect(
       isReadOnlyApiRequest(new Request('http://localhost/api/me/tokens/1', { method: 'DELETE' })),
     ).toBe(false);
+    expect(isReadOnlyApiRequest(new Request('http://localhost/api/me/%74okens'))).toBe(false);
+    expect(isReadOnlyApiRequest(new Request('http://localhost//api//ME//tokens/'))).toBe(false);
+    expect(
+      isReadOnlyApiRequest(new Request('http://localhost/api/websites/%2e%2e/me/tokens')),
+    ).toBe(false);
+    expect(isReadOnlyApiRequest(new Request('http://localhost/teams/team-1/api/me/tokens'))).toBe(
+      false,
+    );
+    expect(isReadOnlyApiRequest(new Request('http://localhost/api/me/%ZZ'))).toBe(false);
+  });
+
+  test('normalizes basePath and relative API_URL before checking API token routes', () => {
+    const prevBasePath = process.env.basePath;
+    const prevApiUrl = process.env.API_URL;
+    process.env.basePath = '/analytics';
+    process.env.API_URL = '/v1';
+
+    try {
+      expect(isReadOnlyApiRequest(new Request('http://localhost/analytics/v1/me/tokens'))).toBe(
+        false,
+      );
+      expect(
+        isReadOnlyApiRequest(
+          new Request('http://localhost/analytics/teams/team-1/v1/reports/funnel', {
+            method: 'POST',
+          }),
+        ),
+      ).toBe(true);
+    } finally {
+      process.env.basePath = prevBasePath;
+      process.env.API_URL = prevApiUrl;
+    }
   });
 });

@@ -35,18 +35,58 @@ export function generateApiToken() {
   };
 }
 
-function normalizeApiPathname(url: string): string {
-  const rawPathname = new URL(url).pathname.replace(/\/+$/, '');
-  const basePath = process.env.basePath?.replace(/^\/+|\/+$/g, '');
-  if (basePath && rawPathname.startsWith(`/${basePath}/`)) {
-    return rawPathname.slice(basePath.length + 1);
+function toPrefix(value: string): string {
+  const trimmed = value.replace(/^\/+|\/+$/g, '').toLowerCase();
+  return trimmed ? `/${trimmed}` : '/';
+}
+
+// request.url keeps the raw path sent by the client, which can be percent-encoded,
+// use repeated slashes or different casing, or go through basePath/team/API_URL rewrites.
+function normalizeApiPathname(url: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return null;
   }
-  return rawPathname;
+
+  const segments: string[] = [];
+  for (const segment of decoded.replace(/[\\/]+/g, '/').split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+
+  let path = `/${segments.join('/')}`.toLowerCase();
+
+  const basePath = toPrefix(process.env.basePath || process.env.BASE_PATH || '');
+  if (basePath !== '/' && (path === basePath || path.startsWith(`${basePath}/`))) {
+    path = path.slice(basePath.length) || '/';
+  }
+
+  path = path.replace(/^\/teams\/[^/]+(?=\/|$)/, '') || '/';
+
+  const apiUrl = process.env.API_URL || process.env.apiUrl || '';
+  if (apiUrl && !/^https?:\/\//i.test(apiUrl)) {
+    const prefix = toPrefix(apiUrl);
+    if (prefix !== '/' && prefix !== '/api' && (path === prefix || path.startsWith(`${prefix}/`))) {
+      path = `/api${path.slice(prefix.length)}`;
+    }
+  }
+
+  return path;
 }
 
 export function isReadOnlyApiRequest(request: Request): boolean {
   const method = request.method.toUpperCase();
   const pathname = normalizeApiPathname(request.url);
+
+  if (pathname === null) {
+    return false;
+  }
 
   // Token management routes require an interactive login session.
   if (pathname === '/api/me/tokens' || pathname.startsWith('/api/me/tokens/')) {

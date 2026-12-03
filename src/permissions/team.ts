@@ -36,6 +36,11 @@ export async function canUpdateTeam({ user }: Auth, teamId: string) {
     return true;
   }
 
+  // A team role never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
+    return false;
+  }
+
   const teamUser = await getTeamUser(teamId, user.id);
 
   return teamUser && hasPermission(teamUser.role, PERMISSIONS.teamUpdate);
@@ -48,6 +53,11 @@ export async function canDeleteTeam({ user }: Auth, teamId: string) {
 
   if (user.isAdmin) {
     return true;
+  }
+
+  // A team role never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
+    return false;
   }
 
   const teamUser = await getTeamUser(teamId, user.id);
@@ -68,6 +78,11 @@ export async function canDeleteTeamUser({ user }: Auth, teamId: string, removeUs
     return true;
   }
 
+  // A team role never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
+    return false;
+  }
+
   const teamUser = await getTeamUser(teamId, user.id);
 
   return teamUser && hasPermission(teamUser.role, PERMISSIONS.teamUpdate);
@@ -80,6 +95,11 @@ export async function canCreateTeamWebsite({ user }: Auth, teamId: string) {
 
   if (user.isAdmin) {
     return true;
+  }
+
+  // A team role never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteCreate)) {
+    return false;
   }
 
   const teamUser = await getTeamUser(teamId, user.id);

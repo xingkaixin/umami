@@ -102,6 +102,11 @@ describe('canUpdateTeam', () => {
     vi.mocked(getTeamUser).mockResolvedValue(null as any);
     await expect(canUpdateTeam({ user: normalUser }, 'team-1')).resolves.toBeNull();
   });
+
+  test('denies a globally view-only team owner', async () => {
+    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
+    await expect(canUpdateTeam({ user: viewOnlyUser }, 'team-1')).resolves.toBe(false);
+  });
 });
 
 describe('canDeleteTeam', () => {
@@ -121,6 +126,11 @@ describe('canDeleteTeam', () => {
   test('denies a team manager (lacks team:delete)', async () => {
     vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-manager' } as any);
     await expect(canDeleteTeam({ user: normalUser }, 'team-1')).resolves.toBe(false);
+  });
+
+  test('denies a globally view-only team owner', async () => {
+    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
+    await expect(canDeleteTeam({ user: viewOnlyUser }, 'team-1')).resolves.toBe(false);
   });
 });
 
@@ -151,6 +161,17 @@ describe('canDeleteTeamUser', () => {
       false,
     );
   });
+
+  test('denies a globally view-only team manager removing another user', async () => {
+    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-manager' } as any);
+    await expect(canDeleteTeamUser({ user: viewOnlyUser }, 'team-1', 'other-user')).resolves.toBe(
+      false,
+    );
+  });
+
+  test('allows a globally view-only user to remove themselves', async () => {
+    await expect(canDeleteTeamUser({ user: viewOnlyUser }, 'team-1', 'user-2')).resolves.toBe(true);
+  });
 });
 
 describe('canCreateTeamWebsite', () => {
@@ -170,6 +191,11 @@ describe('canCreateTeamWebsite', () => {
   test('denies a team-view-only member', async () => {
     vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-view-only' } as any);
     await expect(canCreateTeamWebsite({ user: normalUser }, 'team-1')).resolves.toBe(false);
+  });
+
+  test('denies a globally view-only team owner', async () => {
+    vi.mocked(getTeamUser).mockResolvedValue({ role: 'team-owner' } as any);
+    await expect(canCreateTeamWebsite({ user: viewOnlyUser }, 'team-1')).resolves.toBe(false);
   });
 });
 

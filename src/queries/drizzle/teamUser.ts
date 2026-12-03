@@ -1,4 +1,4 @@
-import { and, asc, count, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { getDatabase } from '@/db/client';
 import { contains, paginate } from '@/db/pagination';
 import { type NewTeamUser, teamUser, user } from '@/db/schema';
@@ -13,6 +13,24 @@ export async function getTeamUser(teamId: string, userId: string) {
       .where(and(eq(teamUser.teamId, teamId), eq(teamUser.userId, userId)))
       .get()) ?? null
   );
+}
+
+export async function getUserTeamIds(userId: string, teamIds: string[]) {
+  if (!teamIds.length) {
+    return [];
+  }
+
+  const rows = await getDatabase()
+    .select({ teamId: teamUser.teamId })
+    .from(teamUser)
+    .where(
+      and(
+        eq(teamUser.userId, userId),
+        sql`${teamUser.teamId} in (select value from json_each(${JSON.stringify(teamIds)}))`,
+      ),
+    );
+
+  return rows.map(row => row.teamId);
 }
 
 export function getTeamUsers(teamId: string, filters: QueryFilters = {}) {

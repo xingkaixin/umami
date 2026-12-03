@@ -1,6 +1,8 @@
 import debug from 'debug';
 import { hashApiToken, isApiToken } from '@/lib/api-token';
+import { getBoardEntityIds } from '@/lib/boards';
 import {
+  ENTITY_TYPE,
   ROLE_PERMISSIONS,
   ROLES,
   SHARE_CONTEXT_HEADER,
@@ -9,9 +11,12 @@ import {
 } from '@/lib/constants';
 import { hash, secret } from '@/lib/crypto';
 import { parseSecureToken, parseToken } from '@/lib/jwt';
+import type { BoardParameters } from '@/lib/types';
 import { ensureArray } from '@/lib/utils';
 import { getApiTokenByHash, touchApiTokenLastUsed } from '@/queries/drizzle/apiToken';
+import { getBoard, getBoardShareEntityRecords } from '@/queries/drizzle/board';
 import { getShare } from '@/queries/drizzle/share';
+import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getTwoFactorAuth } from '@/queries/drizzle/twoFactor';
 import { getUser } from '@/queries/drizzle/user';
 
@@ -121,8 +126,73 @@ export async function checkAuth(request: Request) {
   };
 }
 
-export async function hasPermission(role: string, permission: string | string[]) {
+export function hasPermission(role: string, permission: string | string[]) {
   return ensureArray(permission).some(e => ROLE_PERMISSIONS[role]?.includes(e));
+}
+
+type BoardShareEntityIds = { websiteIds: string[]; pixelIds: string[]; linkIds: string[] };
+
+// Board share tokens embed the board's entity ids from mint time. Narrow them on every request
+// to entities still on the board and still shareable by the board's owner or team.
+async function getCurrentBoardShareEntityIds(
+  boardId: string,
+  token: Partial<BoardShareEntityIds>,
+): Promise<BoardShareEntityIds> {
+  const none: BoardShareEntityIds = { websiteIds: [], pixelIds: [], linkIds: [] };
+  const board = await getBoard(boardId);
+
+  if (!board) {
+    return none;
+  }
+
+  const onBoard = getBoardEntityIds({
+    type: board.type,
+    parameters: board.parameters as BoardParameters,
+  });
+  const websiteIds = (token.websiteIds ?? []).filter(id => onBoard.websiteIds.includes(id));
+  const pixelIds = (token.pixelIds ?? []).filter(id => onBoard.pixelIds.includes(id));
+  const linkIds = (token.linkIds ?? []).filter(id => onBoard.linkIds.includes(id));
+
+  const { websites, pixels, links } = await getBoardShareEntityRecords({
+    websiteIds,
+    pixelIds,
+    linkIds,
+  });
+
+  type Owned = { id: string; userId: string | null; teamId: string | null };
+  let isShareable: (entity: Owned) => boolean;
+
+  if (board.teamId) {
+    isShareable = entity => entity.teamId === board.teamId;
+  } else if (board.userId) {
+    const owner = await getUser(board.userId);
+
+    if (!owner) {
+      return none;
+    }
+
+    if (owner.role === ROLES.admin) {
+      isShareable = () => true;
+    } else {
+      const teamIds = [...websites, ...pixels, ...links]
+        .filter(entity => !entity.userId && entity.teamId)
+        .map(entity => entity.teamId as string);
+      const memberOf = new Set(await getUserTeamIds(owner.id, [...new Set(teamIds)]));
+
+      isShareable = entity =>
+        entity.userId ? entity.userId === owner.id : !!entity.teamId && memberOf.has(entity.teamId);
+    }
+  } else {
+    return none;
+  }
+
+  const shareable = (entities: Owned[]) => entities.filter(isShareable).map(({ id }) => id);
+
+  return {
+    websiteIds: shareable(websites),
+    pixelIds: shareable(pixels),
+    linkIds: shareable(links),
+  };
 }
 
 export async function parseShareToken(request: Request) {
@@ -146,7 +216,13 @@ export async function parseShareToken(request: Request) {
       return null;
     }
 
-    return { ...token, parameters: share.parameters };
+    const current = { ...token, parameters: share.parameters };
+
+    if (share.shareType === ENTITY_TYPE.board) {
+      Object.assign(current, await getCurrentBoardShareEntityIds(share.entityId, token));
+    }
+
+    return current;
   } catch (e) {
     log(e);
     return null;

@@ -197,3 +197,19 @@ test('a website owner keeps full access when a board share token is also sent', 
   await expect(canViewWebsiteSection(auth, 'website-1', 'sessions')).resolves.toBe(true);
   await expect(canViewWebsiteSectionRows(auth, 'website-1', 'events')).resolves.toBe(true);
 });
+
+test('board shares cannot read sessions even when share parameters enable sessions', async () => {
+  const auth = {
+    shareToken: {
+      shareType: ENTITY_TYPE.board,
+      websiteIds: ['website-1'],
+      parameters: { overview: true, sessions: true },
+    },
+  };
+
+  await expect(canViewWebsiteSection(auth, 'website-1', 'sessions')).resolves.toBe(false);
+  await expect(canViewWebsiteSection(auth, 'website-1', 'overview')).resolves.toBe(true);
+  await expect(canViewWebsiteSection(auth, 'website-1', ['overview', 'sessions'])).resolves.toBe(
+    true,
+  );
+});

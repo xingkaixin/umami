@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { getDatabase } from '@/db/client';
 import { contains, paginate } from '@/db/pagination';
-import { board, type NewBoard } from '@/db/schema';
+import { board, link, type NewBoard, pixel, website } from '@/db/schema';
 import { BOARD_TYPES } from '@/lib/boards';
 import { sanitizeSortFilters } from '@/lib/sort';
 import type { QueryFilters } from '@/lib/types';
@@ -10,6 +10,55 @@ const SORT_FIELDS = ['name', 'description', 'type', 'createdAt'] as const;
 
 export async function getBoard(id: string) {
   return (await getDatabase().select().from(board).where(eq(board.id, id)).get()) ?? null;
+}
+
+export async function getBoardShareEntityRecords({
+  websiteIds,
+  pixelIds,
+  linkIds,
+}: {
+  websiteIds: string[];
+  pixelIds: string[];
+  linkIds: string[];
+}) {
+  const db = getDatabase();
+  const [websites, pixels, links] = await Promise.all([
+    websiteIds.length
+      ? db
+          .select({ id: website.id, userId: website.userId, teamId: website.teamId })
+          .from(website)
+          .where(
+            and(
+              sql`${website.id} in (select value from json_each(${JSON.stringify(websiteIds)}))`,
+              isNull(website.deletedAt),
+            ),
+          )
+      : Promise.resolve([]),
+    pixelIds.length
+      ? db
+          .select({ id: pixel.id, userId: pixel.userId, teamId: pixel.teamId })
+          .from(pixel)
+          .where(
+            and(
+              sql`${pixel.id} in (select value from json_each(${JSON.stringify(pixelIds)}))`,
+              isNull(pixel.deletedAt),
+            ),
+          )
+      : Promise.resolve([]),
+    linkIds.length
+      ? db
+          .select({ id: link.id, userId: link.userId, teamId: link.teamId })
+          .from(link)
+          .where(
+            and(
+              sql`${link.id} in (select value from json_each(${JSON.stringify(linkIds)}))`,
+              isNull(link.deletedAt),
+            ),
+          )
+      : Promise.resolve([]),
+  ]);
+
+  return { websites, pixels, links };
 }
 
 async function listBoards(owner: { userId?: string; teamId?: string }, filters: QueryFilters = {}) {

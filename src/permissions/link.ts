@@ -48,6 +48,11 @@ export async function canUpdateLink({ user }: Auth, linkId: string) {
     return true;
   }
 
+  // A team role or ownership never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
+    return false;
+  }
+
   const link = await getLink(linkId);
 
   if (!link) {
@@ -74,6 +79,11 @@ export async function canDeleteLink({ user }: Auth, linkId: string) {
 
   if (user.isAdmin) {
     return true;
+  }
+
+  // A team role or ownership never overrides a globally view-only user.
+  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
+    return false;
   }
 
   const link = await getLink(linkId);

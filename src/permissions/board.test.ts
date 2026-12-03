@@ -1,7 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { BOARD_TYPES } from '@/lib/boards';
-import { getReport } from '@/queries/drizzle';
-import { canViewBoardEntities, hasValidBoardReports, stripInvalidBoardReports } from './board';
+import { getBoard, getReport } from '@/queries/drizzle';
+import {
+  canDeleteBoard,
+  canUpdateBoard,
+  canViewBoardEntities,
+  hasValidBoardReports,
+  stripInvalidBoardReports,
+} from './board';
 import { canViewLink } from './link';
 import { canViewPixel } from './pixel';
 import { canViewWebsite } from './website';
@@ -247,4 +253,12 @@ test('stripInvalidBoardReports removes only invalid report IDs', async () => {
       },
     ],
   });
+});
+
+test('denies a globally view-only owner from updating or deleting a board', async () => {
+  const viewOnlyUser = { id: 'user-1', username: 'viewer', role: 'view-only', isAdmin: false };
+  vi.mocked(getBoard).mockResolvedValue({ userId: 'user-1' } as any);
+
+  await expect(canUpdateBoard({ user: viewOnlyUser }, 'board-1')).resolves.toBe(false);
+  await expect(canDeleteBoard({ user: viewOnlyUser }, 'board-1')).resolves.toBe(false);
 });
