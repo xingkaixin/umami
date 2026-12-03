@@ -56,6 +56,8 @@ describe('getFunnel D1 query', () => {
     // merged with parseFilters queryParams
     expect(params).toMatchObject({ websiteId: 'website-1' });
     // level1 filters use equality against {{0}}; level2 against {{1}}
+    expect(query).toContain('and website_event.event_type = 1');
+    expect(query).toContain('and we.event_type = 1');
     expect(query).toContain('and url_path = {{0}}');
     expect(query).toContain('and we.url_path = {{1}}');
     // level2 window uses getAddIntervalQuery output
@@ -100,6 +102,8 @@ describe('getFunnel D1 query', () => {
     );
 
     const [query, params] = rawQueryMock.mock.calls[0];
+    expect(query).toContain('and website_event.event_type = 2');
+    expect(query).toContain('and we.event_type = 2');
     expect(query).toContain('and event_name = {{0}}');
     expect(query).toContain('and exists (');
     expect(query).toContain('_ed0_0.data_key = {{f_0_0_k}}');

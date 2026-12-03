@@ -104,53 +104,64 @@ export async function getRevenueMetrics(
     );
   }
 
+  const attributionMatch = await getAttributionMatch(filters, websiteId, startDate, endDate);
+
+  // Credit revenue to one event per session, preferring the earliest event matching
+  // traffic-source filters so filtered breakdowns agree with the active filter.
+  const attributedQuery = `
+    session_revenue as (
+      select revenue.session_id, sum(revenue.revenue) as value
+      from revenue
+      join filtered_sessions
+        on filtered_sessions.website_id = revenue.website_id
+       and filtered_sessions.session_id = revenue.session_id
+      where revenue.website_id = {{websiteId}}
+        and revenue.created_at between {{startDate}} and {{endDate}}
+        and upper(revenue.currency) = {{currency}}
+      group by revenue.session_id
+    ),
+    first_event as (
+      select
+        session_id, referrer_domain, url_query, utm_medium, utm_source, hostname
+      from (
+        select
+          session_id, referrer_domain, url_query, utm_medium, utm_source, hostname,
+          row_number() over (
+            partition by session_id
+            order by case when ${attributionMatch} then 0 else 1 end, created_at, event_id
+          ) as row_num
+        from website_event
+        where website_id = {{websiteId}}
+          and created_at between {{startDate}} and {{endDate}}
+          and session_id in (select session_id from session_revenue)
+      ) as ranked_events
+      where row_num = 1
+    ),
+    attributed as (
+      select
+        session_revenue.value,
+        first_event.referrer_domain,
+        first_event.url_query,
+        first_event.utm_medium,
+        first_event.utm_source,
+        first_event.hostname
+      from session_revenue
+      join first_event
+        on first_event.session_id = session_revenue.session_id
+    )
+  `;
+
   if (type === 'referrer') {
     return rawQuery(
       `
       with
       ${filteredSessionsQuery},
-      events as (
-        select
-          revenue.website_id,
-          revenue.session_id,
-          sum(revenue.revenue) as "value"
-        from revenue
-        join filtered_sessions
-          on filtered_sessions.website_id = revenue.website_id
-         and filtered_sessions.session_id = revenue.session_id
-        where revenue.website_id = {{websiteId}}
-          and revenue.created_at between {{startDate}} and {{endDate}}
-          and upper(revenue.currency) = {{currency}}
-        group by revenue.website_id, revenue.session_id),
-
-      revenue_data as (
-        select
-          e.website_id,
-          e.session_id,
-          e.value,
-          we.min_date as created_at
-        from events e
-        join (
-          select session_id, min(created_at) as min_date
-          from website_event
-          where website_id = {{websiteId}}
-            and created_at between {{startDate}} and {{endDate}}
-          group by session_id
-        ) we on we.session_id = e.session_id)
-
+      ${attributedQuery}
       select
-        we.referrer_domain as "name",
-        sum(revenue_data.value) as "value"
-      from revenue_data
-      join (
-        select website_id, session_id, referrer_domain, created_at
-        from website_event
-        where website_id = {{websiteId}}
-          and created_at between {{startDate}} and {{endDate}}) we
-      on we.website_id = revenue_data.website_id
-        and we.session_id = revenue_data.session_id
-        and we.created_at = revenue_data.created_at
-      group by we.referrer_domain
+        referrer_domain as "name",
+        sum(value) as "value"
+      from attributed
+      group by referrer_domain
       order by value desc
       `,
       queryParams,
@@ -161,56 +172,20 @@ export async function getRevenueMetrics(
     `
     with
     ${filteredSessionsQuery},
-    events as (
-      select
-        revenue.website_id,
-        revenue.session_id,
-        sum(revenue.revenue) as "value"
-      from revenue
-      join filtered_sessions
-        on filtered_sessions.website_id = revenue.website_id
-       and filtered_sessions.session_id = revenue.session_id
-      where revenue.website_id = {{websiteId}}
-        and revenue.created_at between {{startDate}} and {{endDate}}
-        and upper(revenue.currency) = {{currency}}
-      group by revenue.website_id, revenue.session_id),
-
-    revenue_data as (
-      select
-        e.website_id,
-        e.session_id,
-        e.value,
-        we.min_date as created_at
-      from events e
-      join (
-        select session_id, min(created_at) as min_date
-        from website_event
-        where website_id = {{websiteId}}
-          and created_at between {{startDate}} and {{endDate}}
-        group by session_id
-      ) we on we.session_id = e.session_id),
-
+    ${attributedQuery},
     revenue_prefix as (
       select
-        case when we.utm_medium like '%cp%' OR
-              we.utm_medium like '%ppc%' OR
-              we.utm_medium like '%retargeting%' OR
-              we.utm_medium like '%paid%' then 'paid' else 'organic' end AS prefix,
-        we.referrer_domain,
-        we.url_query,
-        we.utm_medium,
-        we.utm_source,
-        we.hostname,
-        r.value
-      from revenue_data r
-      join (
-        select website_id, session_id, referrer_domain, url_query, utm_medium, utm_source, hostname, created_at
-        from website_event
-        where website_id = {{websiteId}}
-          and created_at between {{startDate}} and {{endDate}}) we
-      on we.website_id = r.website_id
-        and we.session_id = r.session_id
-        and we.created_at = r.created_at),
+        case when utm_medium like '%cp%' OR
+              utm_medium like '%ppc%' OR
+              utm_medium like '%retargeting%' OR
+              utm_medium like '%paid%' then 'paid' else 'organic' end AS prefix,
+        referrer_domain,
+        url_query,
+        utm_medium,
+        utm_source,
+        hostname,
+        value
+      from attributed),
 
     channels AS (
       select
@@ -238,6 +213,44 @@ export async function getRevenueMetrics(
     `,
     queryParams,
   );
+}
+
+const ATTRIBUTION_FILTERS = [
+  'referrer',
+  'domain',
+  'query',
+  'utmSource',
+  'utmMedium',
+  'utmCampaign',
+  'utmContent',
+  'utmTerm',
+];
+
+async function getAttributionMatch(
+  filters: QueryFilters,
+  websiteId: string,
+  startDate: Date,
+  endDate: Date,
+) {
+  const attributionFilters = Object.fromEntries(
+    Object.entries(filters).filter(
+      ([key]) => key === 'match' || ATTRIBUTION_FILTERS.includes(key.replace(/\d+$/, '')),
+    ),
+  );
+  const hasAttributionFilter = Object.keys(attributionFilters).some(key => key !== 'match');
+
+  if (!hasAttributionFilter) {
+    return '(1 = 1)';
+  }
+
+  const { filterQuery } = await parseFilters({
+    ...attributionFilters,
+    websiteId,
+    startDate,
+    endDate,
+  });
+
+  return `(1 = 1 ${filterQuery})`;
 }
 
 function getContainsAnySQL(column: string, arr: string[]) {

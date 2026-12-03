@@ -82,3 +82,27 @@ test('getRevenueMetrics uses the filtered session set for screen-load breakdowns
   expect(query).toContain('sum(filtered_revenue.revenue) as "value"');
   expect(query).not.toContain('and website_event.event_id = revenue.event_id');
 });
+
+test('getRevenueMetrics deduplicates first events and prefers events matching traffic-source filters', async () => {
+  rawQueryMock.mockResolvedValue([]);
+
+  await getRevenueMetrics(
+    'website-1',
+    parameters,
+    { utmSource: 'newsletter', country: 'US' } as any,
+    'referrer',
+  );
+
+  const [query] = rawQueryMock.mock.calls[0];
+
+  expect(query).toContain('row_number() over (');
+  expect(query).toContain('where row_num = 1');
+  expect(query).toContain('and website_event.utm_source = {{utmSource}}');
+  expect(parseFiltersMock).toHaveBeenCalledTimes(2);
+  expect(parseFiltersMock).toHaveBeenNthCalledWith(2, {
+    utmSource: 'newsletter',
+    websiteId: 'website-1',
+    startDate: parameters.startDate,
+    endDate: parameters.endDate,
+  });
+});

@@ -1,6 +1,7 @@
 import { getAddIntervalQuery } from '@/db/dates';
 import { parseFilters } from '@/db/filters';
 import { rawQuery } from '@/db/query';
+import { EVENT_TYPE } from '@/lib/constants';
 import { getWildcardMatch } from '@/lib/search';
 import type { QueryFilters } from '@/lib/types';
 
@@ -100,6 +101,7 @@ export async function getFunnel(
         const startSum = i > 0 ? 'union ' : '';
         const isURL = cv.type === 'path';
         const column = isURL ? 'url_path' : 'event_name';
+        const eventType = isURL ? EVENT_TYPE.pageView : EVENT_TYPE.customEvent;
 
         const match = getWildcardMatch(column, String(i), cv.value);
 
@@ -122,6 +124,7 @@ export async function getFunnel(
             ${joinSessionQuery}
             where website_event.website_id = {{websiteId}}
               and website_event.created_at between {{startDate}} and {{endDate}}
+              and website_event.event_type = ${eventType}
               and ${match.sql}
               ${filterQuery}
               ${existsClause}
@@ -138,6 +141,7 @@ export async function getFunnel(
                   `l.created_at `,
                   `${window} minute`,
                 )}
+                and we.event_type = ${eventType}
                 and we.${match.sql}
                 and we.created_at <= {{endDate}}
                 ${existsClause}
