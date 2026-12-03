@@ -7,6 +7,7 @@ import { SideNav } from '@/app/(main)/SideNav';
 import { TopNav } from '@/app/(main)/TopNav';
 import {
   type Config,
+  ConfigContext,
   useConfig,
   useLoginQuery,
   useNavigation,
@@ -24,7 +25,13 @@ const TwoFactorSetupModal = lazy(() =>
   })),
 );
 
-export function App({ children, initialConfig }: { children: React.ReactNode; initialConfig?: Config }) {
+export function App({
+  children,
+  initialConfig,
+}: {
+  children: React.ReactNode;
+  initialConfig?: Config;
+}) {
   const { user, hasToken, isLoading, error } = useLoginQuery();
   const config = useConfig(initialConfig);
   const { pathname, router, teamId, websiteId } = useNavigation();
@@ -68,54 +75,56 @@ export function App({ children, initialConfig }: { children: React.ReactNode; in
   }
 
   return (
-    <Grid
-      columns={{ base: '1fr', lg: 'auto 1fr' }}
-      rows={{ base: 'auto 1fr', lg: '1fr' }}
-      height="screen"
-    >
-      <Row display={{ base: 'flex', lg: 'none' }} alignItems="center" gap padding="3">
-        <MobileNav />
-      </Row>
-      <Column display={{ base: 'none', lg: 'flex' }} minHeight="0" style={{ overflow: 'hidden' }}>
-        <SideNav />
-      </Column>
-      <Column overflowX="hidden" minHeight="0" position="relative">
-        <TopNav />
-        <Column
-          alignItems="center"
-          aria-hidden={needsTwoFactorSetup || undefined}
-          style={needsTwoFactorSetup ? { pointerEvents: 'none' } : undefined}
-        >
-          {children}
+    <ConfigContext.Provider value={config}>
+      <Grid
+        columns={{ base: '1fr', lg: 'auto 1fr' }}
+        rows={{ base: 'auto 1fr', lg: '1fr' }}
+        height="screen"
+      >
+        <Row display={{ base: 'flex', lg: 'none' }} alignItems="center" gap padding="3">
+          <MobileNav />
+        </Row>
+        <Column display={{ base: 'none', lg: 'flex' }} minHeight="0" style={{ overflow: 'hidden' }}>
+          <SideNav />
         </Column>
-      </Column>
-      {needsTwoFactorSetup && (
-        <Suspense fallback={null}>
-          <TwoFactorSetupModal required={true} />
-        </Suspense>
-      )}
-      <UpdateNotice user={user} config={config} />
-      {process.env.NODE_ENV === 'production' &&
-        !pathname.includes('/share/') &&
-        !config.telemetryDisabled &&
-        !config.privateMode && <Script src={`${process.env.basePath || ''}/telemetry.js`} />}
-      {process.env.selfTrack && (
-        <Script
-          async
-          data-website-id={process.env.selfTrack}
-          src={`${process.env.basePath || ''}/script.js`}
-          data-cache="true"
-          data-performance="true"
-        />
-      )}
-      {process.env.selfRecord && (
-        <Script
-          async
-          data-website-id={process.env.selfRecord}
-          data-sample-rate="1"
-          src={`${process.env.basePath || ''}/recorder.js`}
-        />
-      )}
-    </Grid>
+        <Column overflowX="hidden" minHeight="0" position="relative">
+          <TopNav />
+          <Column
+            alignItems="center"
+            aria-hidden={needsTwoFactorSetup || undefined}
+            style={needsTwoFactorSetup ? { pointerEvents: 'none' } : undefined}
+          >
+            {children}
+          </Column>
+        </Column>
+        {needsTwoFactorSetup && (
+          <Suspense fallback={null}>
+            <TwoFactorSetupModal required={true} />
+          </Suspense>
+        )}
+        <UpdateNotice user={user} config={config} />
+        {process.env.NODE_ENV === 'production' &&
+          !pathname.includes('/share/') &&
+          !config.telemetryDisabled &&
+          !config.privateMode && <Script src={`${process.env.basePath || ''}/telemetry.js`} />}
+        {process.env.selfTrack && (
+          <Script
+            async
+            data-website-id={process.env.selfTrack}
+            src={`${process.env.basePath || ''}/script.js`}
+            data-cache="true"
+            data-performance="true"
+          />
+        )}
+        {process.env.selfRecord && (
+          <Script
+            async
+            data-website-id={process.env.selfRecord}
+            data-sample-rate="1"
+            src={`${process.env.basePath || ''}/recorder.js`}
+          />
+        )}
+      </Grid>
+    </ConfigContext.Provider>
   );
 }
