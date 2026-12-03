@@ -1,34 +1,23 @@
 import { useEffect } from 'react';
 import { useApi } from '@/components/hooks/useApi';
+import type { AppConfig } from '@/lib/config';
 import { setConfig, useApp } from '@/store/app';
 
-export type Config = {
-  cloudMode: boolean;
-  faviconUrl?: string;
-  linksUrl?: string;
-  pixelsUrl?: string;
-  privateMode: boolean;
-  sessionDeletionEnabled: boolean;
-  telemetryDisabled: boolean;
-  trackerScriptName?: string;
-  updatesDisabled: boolean;
-};
+export type Config = AppConfig;
 
-export function useConfig(): Config {
-  const { config } = useApp();
+export function useConfig(initialConfig?: Config): Config {
+  const config = useApp(state => state.config);
   const { get } = useApi();
-
-  async function loadConfig() {
-    const data = await get(`/config`);
-
-    setConfig(data);
-  }
 
   useEffect(() => {
     if (!config) {
-      loadConfig();
+      if (initialConfig) {
+        setConfig(initialConfig);
+      } else {
+        get('/config').then(setConfig);
+      }
     }
-  }, []);
+  }, [config, initialConfig, get]);
 
-  return config;
+  return config ?? initialConfig;
 }

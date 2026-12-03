@@ -1,6 +1,6 @@
 import { Button, Icon, ListItem, Row, Select, Text } from '@umami/react-zen';
 import { isAfter } from 'date-fns';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useDateRange, useDateRangeQuery, useMessages, useNavigation } from '@/components/hooks';
 import { ChevronRight } from '@/components/icons';
 import { getDateRangeValue } from '@/lib/date';
@@ -30,7 +30,10 @@ export function WebsiteDateFilter({
   const disableForward = isAllTime || isAfter(dateRange.endDate, new Date());
   const showCompare = allowCompare && !isAllTime;
 
-  const websiteDateRange = useDateRangeQuery(websiteId);
+  const [hasOpened, setHasOpened] = useState(false);
+  const websiteDateRange = useDateRangeQuery(websiteId, {
+    enabled: Boolean(websiteId && showAllTime && (hasOpened || isAllTime)),
+  });
   const { startDate, endDate } = websiteDateRange;
   const hasData = startDate && endDate;
 
@@ -81,6 +84,9 @@ export function WebsiteDateFilter({
         className="min-w-[200px]"
         value={dateValue}
         onChange={handleChange}
+        onOpenChange={open => {
+          if (open) setHasOpened(true);
+        }}
         showAllTime={hasData && showAllTime}
         renderDate={+offset !== 0}
       />

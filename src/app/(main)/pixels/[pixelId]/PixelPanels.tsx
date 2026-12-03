@@ -67,7 +67,13 @@ export function PixelPanels({ pixelId }: { pixelId: string }) {
               <Tab id="city">{t(labels.cities)}</Tab>
             </TabList>
             <TabPanel id="country">
-              <MetricsTable type="country" title={t(labels.country)} {...tableProps} />
+              <MetricsTable
+                type="country"
+                title={t(labels.country)}
+                {...tableProps}
+                limit={undefined}
+                sliceLimit={10}
+              />
             </TabPanel>
             <TabPanel id="region">
               <MetricsTable type="region" title={t(labels.region)} {...tableProps} />

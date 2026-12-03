@@ -28,10 +28,12 @@ export function WebsiteSelect({
   const { data: website } = useWebsiteQuery(websiteId);
   const [name, setName] = useState<string>(website?.name);
   const [search, setSearch] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
   const { user } = useLoginQuery();
   const { data, isLoading } = useUserWebsitesQuery(
     { userId: user?.id, teamId },
     { search, pageSize: 100, includeTeams: includeTeams || undefined },
+    { enabled: isOpen || Boolean(search) },
   );
   const listItems: { id: string; name: string }[] = data?.data || [];
 
@@ -43,8 +45,11 @@ export function WebsiteSelect({
     setSearch(value);
   };
 
-  const handleOpenChange = () => {
-    setSearch('');
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) {
+      setSearch('');
+    }
   };
 
   const handleChange = (id: string) => {

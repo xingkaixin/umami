@@ -26,12 +26,12 @@ export async function parseRequest(
 ): Promise<any> {
   const url = new URL(request.url);
   let query = Object.fromEntries(url.searchParams);
-  let body = await getJsonBody(request);
+  const isGet = request.method === 'GET' || request.method === 'HEAD';
+  let body = isGet ? undefined : await getJsonBody(request);
   let error: () => undefined | undefined | Response;
   let auth = null;
 
   if (schema) {
-    const isGet = request.method === 'GET';
     const rawQuery = query;
     const result = schema.safeParse(isGet ? query : body);
 

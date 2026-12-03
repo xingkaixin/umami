@@ -1,27 +1,36 @@
 'use client';
 import { Column, Grid, Loading, Row } from '@umami/react-zen';
 import Script from 'next/script';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { MobileNav } from '@/app/(main)/MobileNav';
 import { SideNav } from '@/app/(main)/SideNav';
 import { TopNav } from '@/app/(main)/TopNav';
 import {
+  type Config,
   useConfig,
   useLoginQuery,
   useNavigation,
   useTeamQuery,
   useTwoFactorStatusQuery,
+  useWebsiteQuery,
 } from '@/components/hooks';
-import { TwoFactorSetupModal } from '@/components/modals/TwoFactorSetupModal';
 import { LAST_TEAM_CONFIG } from '@/lib/constants';
 import { removeItem, setItem } from '@/lib/storage';
 import { UpdateNotice } from './UpdateNotice';
 
-export function App({ children }) {
-  const { user, isLoading, error } = useLoginQuery();
-  const config = useConfig();
-  const { pathname, router, teamId } = useNavigation();
+const TwoFactorSetupModal = lazy(() =>
+  import('@/components/modals/TwoFactorSetupModal').then(m => ({
+    default: m.TwoFactorSetupModal,
+  })),
+);
+
+export function App({ children, initialConfig }: { children: React.ReactNode; initialConfig?: Config }) {
+  const { user, hasToken, isLoading, error } = useLoginQuery();
+  const config = useConfig(initialConfig);
+  const { pathname, router, teamId, websiteId } = useNavigation();
   const { isLoading: isTeamLoading, error: teamError } = useTeamQuery(teamId);
+  // Warm the website record in parallel with /auth/verify so WebsiteProvider does not waterfall.
+  useWebsiteQuery(websiteId, { enabled: Boolean(websiteId && (user || hasToken)) });
   const { data: twoFactorStatus } = useTwoFactorStatusQuery(!!user && !config?.cloudMode);
   const needsTwoFactorSetup = !!(twoFactorStatus?.isRequired && !twoFactorStatus?.isEnabled);
 
@@ -40,19 +49,18 @@ export function App({ children }) {
     }
   }, [teamId, teamError, router]);
 
-  if (isLoading || !config || (teamId && isTeamLoading)) {
+  const shouldRedirectToLogin = Boolean(config && (error || (!isLoading && !user && !hasToken)));
+
+  useEffect(() => {
+    if (shouldRedirectToLogin) {
+      window.location.href = config.cloudMode
+        ? `${process.env.cloudUrl}/login`
+        : `${process.env.basePath || ''}/login`;
+    }
+  }, [shouldRedirectToLogin, config]);
+
+  if (isLoading || !config || !user || (teamId && isTeamLoading)) {
     return <Loading placement="absolute" />;
-  }
-
-  if (error) {
-    window.location.href = config.cloudMode
-      ? `${process.env.cloudUrl}/login`
-      : `${process.env.basePath || ''}/login`;
-    return null;
-  }
-
-  if (!user || !config) {
-    return null;
   }
 
   if (teamId && teamError) {
@@ -81,11 +89,16 @@ export function App({ children }) {
           {children}
         </Column>
       </Column>
-      {needsTwoFactorSetup && <TwoFactorSetupModal required={true} />}
-      <UpdateNotice user={user} config={config} />
-      {process.env.NODE_ENV === 'production' && !pathname.includes('/share/') && (
-        <Script src={`${process.env.basePath || ''}/telemetry.js`} />
+      {needsTwoFactorSetup && (
+        <Suspense fallback={null}>
+          <TwoFactorSetupModal required={true} />
+        </Suspense>
       )}
+      <UpdateNotice user={user} config={config} />
+      {process.env.NODE_ENV === 'production' &&
+        !pathname.includes('/share/') &&
+        !config.telemetryDisabled &&
+        !config.privateMode && <Script src={`${process.env.basePath || ''}/telemetry.js`} />}
       {process.env.selfTrack && (
         <Script
           async

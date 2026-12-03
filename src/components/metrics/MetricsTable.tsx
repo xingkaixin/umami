@@ -14,6 +14,7 @@ export interface MetricsTableProps extends ListTableProps {
   type: string;
   dataFilter?: (data: any) => any;
   limit?: number;
+  sliceLimit?: number;
   showMore?: boolean;
   filterLink?: boolean;
   params?: Record<string, any>;
@@ -25,6 +26,7 @@ export function MetricsTable({
   type,
   dataFilter,
   limit,
+  sliceLimit,
   showMore = false,
   filterLink = true,
   params,
@@ -53,12 +55,16 @@ export function MetricsTable({
         }
       }
 
+      if (sliceLimit) {
+        items = items.slice(0, sliceLimit);
+      }
+
       items = percentFilter(items);
 
       return items.map(({ x, y, z, ...props }) => ({ label: x, count: y, percent: z, ...props }));
     }
     return [];
-  }, [data, dataFilter, limit, type]);
+  }, [data, dataFilter, limit, sliceLimit, type]);
 
   useEffect(() => {
     if (data) {
@@ -80,7 +86,7 @@ export function MetricsTable({
     >
       <Grid padding="2">
         {data && <ListTable {...props} data={filteredData} renderLabel={renderLabel} />}
-        {showMore && limit && (
+        {showMore && (limit || sliceLimit) && (
           <Row justifyContent="center" alignItems="flex-end" paddingTop="4">
             <LinkButton href={updateParams({ view: type })} variant="quiet">
               <IconLabel icon={<Maximize />}>{t(labels.more)}</IconLabel>
