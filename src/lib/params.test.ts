@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { DATA_TYPE, OPERATORS } from './constants';
 import {
   filtersObjectToArray,
+  parsePropertyFilters,
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
+  serializePropertyFilters,
   serializeSessionPropertyFilters,
   serializeUniversalEventPropertyFilters,
 } from './params';
@@ -105,5 +107,58 @@ describe('filtersObjectToArray', () => {
     expect(filter.name).toBe('path');
     expect(filter.paramName).toBe('path1');
     expect(filter.value).toBe('/a');
+  });
+
+  test('ignores client-supplied prefix and extra keys in object filters', () => {
+    const [filter] = filtersObjectToArray(
+      {
+        path: {
+          name: 'path',
+          operator: OPERATORS.equals,
+          value: '/a',
+          prefix: '1=1 or ',
+          extra: 'ignored',
+        },
+      } as any,
+      { prefix: 'e.' },
+    );
+
+    expect(filter).toEqual({
+      name: 'path',
+      paramName: undefined,
+      column: 'url_path',
+      operator: OPERATORS.equals,
+      value: '/a',
+      prefix: 'e.',
+    });
+  });
+});
+
+describe('property filter params', () => {
+  const filter = (propertyName: string, value = 'x') => ({
+    propertyName,
+    dataType: DATA_TYPE.string,
+    operator: OPERATORS.equals,
+    value,
+  });
+
+  test('keeps trailing digits of property names', () => {
+    const filters = [filter('player-1'), filter('step2', 'b'), filter('item_10', 'c')];
+
+    expect(parsePropertyFilters(serializePropertyFilters(filters))).toEqual(filters);
+  });
+
+  test('distinguishes repeated filters from property names ending in digits', () => {
+    const filters = [filter('a', '1'), filter('a', '2'), filter('a1', '3'), filter('a1', '4')];
+    const params = serializePropertyFilters(filters);
+
+    expect(Object.keys(params)).toHaveLength(4);
+    expect(parsePropertyFilters(params)).toEqual(filters);
+  });
+
+  test('preserves key format for names without trailing digits', () => {
+    const params = serializePropertyFilters([filter('plan'), filter('plan'), filter('plan')]);
+
+    expect(Object.keys(params)).toEqual(['pf_plan', 'pf_plan1', 'pf_plan2']);
   });
 });
