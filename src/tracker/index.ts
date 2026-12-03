@@ -337,8 +337,10 @@ type MetricEntry = PerformanceEntry & {
     }
   };
 
-  const handlePush = (_state: unknown, _title: string, url?: string | URL | null) =>
-    trackUrlChange(url);
+  const handlePush = (_state: unknown, _title: string, url?: string | URL | null) => {
+    if (!url) return;
+    trackUrlChange(location.href);
+  };
 
   const handlePopState = () => {
     const url = normalize(window.location.href);

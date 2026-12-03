@@ -227,4 +227,30 @@ describe('tracker popstate navigation', () => {
       { url: 'http://localhost:3000/#/pricing', title: undefined },
     ]);
   });
+
+  test('tracks resolved location.href and title for relative pushState URLs', async () => {
+    vi.useFakeTimers();
+    originalReplaceState(null, '', '/catalog/');
+    document.title = 'Catalog';
+    const { fetchMock } = await mountTracker();
+
+    const pageviews = () =>
+      fetchMock.mock.calls
+        .map(([, init]) => JSON.parse(init.body))
+        .filter(req => req.type === 'event' && req.payload?.url && !req.payload?.name)
+        .map(req => ({
+          url: req.payload.url as string,
+          referrer: req.payload.referrer as string,
+          title: req.payload.title as string | undefined,
+        }));
+
+    history.pushState(null, '', 'pricing/');
+    document.title = 'Pricing';
+    vi.advanceTimersByTime(350);
+
+    expect(pageviews()).toEqual([
+      { url: 'http://localhost:3000/catalog/', referrer: '', title: 'Catalog' },
+      { url: 'http://localhost:3000/catalog/pricing/', referrer: '/catalog/', title: 'Pricing' },
+    ]);
+  });
 });
