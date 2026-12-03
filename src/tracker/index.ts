@@ -327,7 +327,10 @@ type MetricEntry = PerformanceEntry & {
             ...getPayload(),
             url: targetUrl,
             referrer,
-            title: seq === navigationSeq ? document.title : undefined,
+            title:
+              seq === navigationSeq && normalize(location.href) === targetUrl
+                ? document.title
+                : undefined,
           }),
         delayDuration,
       );

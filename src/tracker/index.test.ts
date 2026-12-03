@@ -197,4 +197,34 @@ describe('tracker popstate navigation', () => {
       { url: 'http://localhost:3000/', referrer: '/pricing', title: 'Home' },
     ]);
   });
+
+  test('omits stale title when a hash-only popstate changes location within 300ms of pushState', async () => {
+    vi.useFakeTimers();
+    originalReplaceState(null, '', '/#/home');
+    document.title = 'Home';
+    const { fetchMock } = await mountTracker();
+
+    const pageviews = () =>
+      fetchMock.mock.calls
+        .map(([, init]) => JSON.parse(init.body))
+        .filter(req => req.type === 'event' && req.payload?.url && !req.payload?.name)
+        .map(req => ({
+          url: req.payload.url as string,
+          title: req.payload.title as string | undefined,
+        }));
+
+    history.pushState(null, '', '/#/pricing');
+    document.title = 'Pricing';
+    vi.advanceTimersByTime(100);
+
+    originalReplaceState(null, '', '/#/home');
+    document.title = 'Home';
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(400);
+
+    expect(pageviews()).toEqual([
+      { url: 'http://localhost:3000/#/home', title: 'Home' },
+      { url: 'http://localhost:3000/#/pricing', title: undefined },
+    ]);
+  });
 });
