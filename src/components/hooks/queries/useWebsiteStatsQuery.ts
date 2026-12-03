@@ -1,4 +1,5 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
+import { useWebsiteOverviewContext } from '@/components/hooks/context/WebsiteOverviewContext';
 import { useDateParameters } from '@/components/hooks/useDateParameters';
 import { useApi } from '../useApi';
 import { useFilterParameters } from '../useFilterParameters';
@@ -25,11 +26,26 @@ export function useWebsiteStatsQuery(
   const { get, useQuery } = useApi();
   const { startAt, endAt } = useDateParameters();
   const filters = useFilterParameters();
+  const overview = useWebsiteOverviewContext();
+  const managedByOverview = Boolean(overview && overview.websiteId === websiteId && !compare);
+  const deferredByOverview = Boolean(
+    managedByOverview && (overview.isFetching || overview.error),
+  );
 
-  return useQuery<WebsiteStatsData>({
+  const result = useQuery<WebsiteStatsData>({
     queryKey: ['websites:stats', { websiteId, compare, startAt, endAt, ...filters }],
     queryFn: () => get(`/websites/${websiteId}/stats`, { compare, startAt, endAt, ...filters }),
-    enabled: !!websiteId,
     ...options,
+    enabled: (options?.enabled ?? Boolean(websiteId)) && !deferredByOverview,
   });
+
+  if (managedByOverview && overview.error && !result.data) {
+    return { ...result, error: overview.error, isLoading: false, isFetching: false };
+  }
+
+  if (managedByOverview && overview.isFetching) {
+    return { ...result, isLoading: !result.data || result.isLoading, isFetching: true };
+  }
+
+  return result;
 }

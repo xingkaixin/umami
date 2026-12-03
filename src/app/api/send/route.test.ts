@@ -307,10 +307,11 @@ describe('website lookup', () => {
   });
 });
 
-test('creates a D1 session when there is no cache token', async () => {
+test('batches a D1 session insert with the event when there is no cache token', async () => {
   await callPOST({ type: 'event', payload: { website: WEBSITE_ID, url: '/' } });
-  expect(createSessionMock).toHaveBeenCalledTimes(1);
-  expect(createSessionMock.mock.calls[0][0]).toMatchObject({
+  expect(createSessionMock).not.toHaveBeenCalled();
+  expect(saveEventMock).toHaveBeenCalledTimes(1);
+  expect(saveEventMock.mock.calls[0][0].session).toMatchObject({
     websiteId: WEBSITE_ID,
     browser: 'chrome',
     device: 'desktop',
@@ -556,6 +557,7 @@ describe('cache token handling', () => {
 
     expect(fetchWebsiteMock).not.toHaveBeenCalled();
     expect(createSessionMock).not.toHaveBeenCalled();
+    expect(saveEventMock.mock.calls[0][0].session).toBeUndefined();
     await expect(response.json()).resolves.toMatchObject({ visitId: 'cached-visit' });
   });
 
@@ -567,9 +569,9 @@ describe('cache token handling', () => {
       { headers: { 'x-umami-cache': token } },
     );
 
-    expect(createSessionMock).toHaveBeenCalledTimes(1);
-    const createdSession = createSessionMock.mock.calls[0][0] as Record<string, any>;
+    expect(createSessionMock).not.toHaveBeenCalled();
     const savedEvent = saveEventMock.mock.calls[0][0] as Record<string, any>;
+    const createdSession = savedEvent.session as Record<string, any>;
     const body = (await response.json()) as Record<string, any>;
 
     expect(createdSession.id).not.toBe('cached-session');
@@ -727,7 +729,7 @@ describe('cache token handling', () => {
     );
 
     expect(fetchWebsiteMock).toHaveBeenCalledTimes(1);
-    expect(createSessionMock).toHaveBeenCalledTimes(1);
+    expect(saveEventMock.mock.calls[0][0].session).toBeDefined();
   });
 
   test('an expired cache token is treated as absent', async () => {

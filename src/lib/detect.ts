@@ -35,9 +35,27 @@ export function getLocation(ip: string, cf?: LocationMetadata) {
   return { country, region: getRegionCode(country, cf.regionCode), city: cf.city };
 }
 
-export async function getClientInfo(request: Request, payload: Record<string, any>) {
+export async function getClientInfo(
+  request: Request,
+  payload: Record<string, any>,
+  options?: { minimal?: boolean },
+) {
   const userAgent = payload?.userAgent || request.headers.get('user-agent');
   const ip = payload?.ip || getIpAddress(request.headers);
+
+  if (options?.minimal) {
+    return {
+      userAgent,
+      ip,
+      browser: undefined,
+      os: undefined,
+      device: undefined,
+      country: undefined,
+      region: undefined,
+      city: undefined,
+    };
+  }
+
   const cf = (request as Request & { cf?: LocationMetadata }).cf;
   const location = getLocation(ip, payload?.ip ? undefined : cf);
   const { country, region, city } = location ?? {};

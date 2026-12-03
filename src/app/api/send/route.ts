@@ -145,6 +145,19 @@ export async function POST(request: Request) {
 
     const sourceId = websiteId || pixelId || linkId;
 
+    // Minimal client metadata for bot/IP gates before touching D1 or running UA parsers.
+    const { ip, userAgent } = await getClientInfo(request, payload, { minimal: true });
+
+    // Bot check
+    if (!process.env.DISABLE_BOT_CHECK && isbot(userAgent)) {
+      return json({ beep: 'boop' });
+    }
+
+    // IP block
+    if (hasBlockedIp(ip)) {
+      return forbidden();
+    }
+
     // Cache check
     let cache: Cache | null = null;
 
@@ -171,22 +184,6 @@ export async function POST(request: Request) {
 
     // Carried forward in the cache token so repeat identify calls skip identity writes
     let sessionLinkId = cache?.sessionLinkId;
-
-    // Client info
-    const { ip, userAgent, device, browser, os, country, region, city } = await getClientInfo(
-      request,
-      payload,
-    );
-
-    // Bot check
-    if (!process.env.DISABLE_BOT_CHECK && isbot(userAgent)) {
-      return json({ beep: 'boop' });
-    }
-
-    // IP block
-    if (hasBlockedIp(ip)) {
-      return forbidden();
-    }
 
     const createdAt = timestamp ? new Date(timestamp * 1000) : new Date();
     const distinctId = truncateString(id, FIELD_LENGTH.distinctId);
@@ -221,9 +218,19 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create a session if not found
-    if (!cache?.sessionId || sessionDrift) {
-      await createSession({
+    // Only parse browser/os/device/geo when a session row will actually be created.
+    const needsSession = !cache?.sessionId || sessionDrift;
+    let browser: string | undefined;
+    let os: string | undefined;
+    let device: string | undefined;
+    let country: string | undefined;
+    let region: string | undefined;
+    let city: string | undefined;
+    let pendingSession: Parameters<typeof createSession>[0] | undefined;
+
+    if (needsSession) {
+      ({ device, browser, os, country, region, city } = await getClientInfo(request, payload));
+      pendingSession = {
         id: sessionId,
         websiteId: sourceId,
         browser,
@@ -236,7 +243,7 @@ export async function POST(request: Request) {
         city,
         distinctId,
         createdAt,
-      });
+      };
     }
 
     if (type === COLLECTION_TYPE.event) {
@@ -350,8 +357,12 @@ export async function POST(request: Request) {
         ttclid,
         lifatid,
         twclid,
+        session: pendingSession,
       });
     } else if (type === COLLECTION_TYPE.identify) {
+      if (pendingSession) {
+        await createSession(pendingSession);
+      }
       if (websiteId && distinctId) {
         const newLinkId = hash(sessionId, distinctId);
 
@@ -414,6 +425,7 @@ export async function POST(request: Request) {
         fcp,
         ttfb,
         createdAt,
+        session: pendingSession,
       });
     }
 

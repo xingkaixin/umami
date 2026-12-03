@@ -1,6 +1,6 @@
 import { getTimestampDiffSQL } from '@/db/dates';
 import { parseFilters } from '@/db/filters';
-import { rawQuery } from '@/db/query';
+import { type BoundRawQuery, rawQuery } from '@/db/query';
 import { EVENT_COLUMNS, EVENT_TYPE } from '@/lib/constants';
 import type { QueryFilters } from '@/lib/types';
 
@@ -12,10 +12,10 @@ export interface WebsiteStatsData {
   totaltime: number;
 }
 
-export async function getWebsiteStats(
+export async function buildWebsiteStatsQuery(
   websiteId: string,
   filters: QueryFilters,
-): Promise<WebsiteStatsData[]> {
+): Promise<BoundRawQuery> {
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
     await parseFilters({
       ...filters,
@@ -30,8 +30,8 @@ export async function getWebsiteStats(
     }) || !!filters.eventPropertyFilters?.length;
 
   if (!hasEventFilters) {
-    return rawQuery(
-      `
+    return {
+      sql: `
       select
         cast(coalesce(sum(t.c), 0) as bigint) as "pageviews",
         count(distinct t.session_id) as "visitors",
@@ -58,14 +58,14 @@ export async function getWebsiteStats(
         having sum(case when website_event.event_type NOT IN (2, 5) then 1 else 0 end) > 0
       ) as t
       `,
-      queryParams,
-    ).then(result => result?.[0]);
+      params: queryParams,
+    };
   }
 
   // Event filters can exclude a visit's custom events (e.g. different referrer/path),
   // so visit-level custom-event flags and duration are computed before event filtering.
-  return rawQuery(
-    `
+  return {
+    sql: `
     select
       cast(coalesce(sum(t.c), 0) as bigint) as "pageviews",
       count(distinct t.session_id) as "visitors",
@@ -103,6 +103,14 @@ export async function getWebsiteStats(
       on v.session_id = t.session_id
       and v.visit_id = t.visit_id
     `,
-    queryParams,
-  ).then(result => result?.[0]);
+    params: queryParams,
+  };
+}
+
+export async function getWebsiteStats(
+  websiteId: string,
+  filters: QueryFilters,
+): Promise<WebsiteStatsData[]> {
+  const { sql, params } = await buildWebsiteStatsQuery(websiteId, filters);
+  return rawQuery(sql, params).then(result => result?.[0]);
 }

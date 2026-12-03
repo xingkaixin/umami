@@ -165,7 +165,7 @@ export async function POST(request: Request) {
     }
 
     // Client info for bot/IP checks
-    const { ip, userAgent } = await getClientInfo(request, {});
+    const { ip, userAgent } = await getClientInfo(request, {}, { minimal: true });
 
     if (!process.env.DISABLE_BOT_CHECK && isbot(userAgent)) {
       return withCorsHeaders(json({ beep: 'boop' }));

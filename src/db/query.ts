@@ -1,7 +1,44 @@
+import { env } from 'cloudflare:workers';
 import { type SQL, sql } from 'drizzle-orm';
 import type { QueryFilters } from '@/lib/types';
 import { getDatabase } from './client';
 import { getPage } from './pagination';
+
+export interface BoundRawQuery {
+  sql: string;
+  params: Record<string, unknown>;
+}
+
+function normalizeParameter(value: unknown) {
+  return value instanceof Date
+    ? value.toISOString()
+    : Array.isArray(value)
+      ? JSON.stringify(value)
+      : typeof value === 'boolean'
+        ? Number(value)
+        : (value ?? null);
+}
+
+export function compileRawQuery(query: string, data: Record<string, unknown> = {}) {
+  let text = '';
+  const values: unknown[] = [];
+  let position = 0;
+
+  for (const match of query.matchAll(/\{\{\s*(\w+)\s*}}/g)) {
+    text += query.slice(position, match.index) + '?';
+    values.push(normalizeParameter(data[match[1]]));
+    position = match.index + match[0].length;
+  }
+
+  if (values.length > 100) {
+    throw new RangeError(
+      'The query exceeds D1’s 100 parameter limit. Reduce the number of filters.',
+    );
+  }
+
+  text += query.slice(position);
+  return { text, values };
+}
 
 export function bindQuery(query: string, data: Record<string, unknown> = {}): SQL {
   const parts: SQL[] = [];
@@ -9,16 +46,7 @@ export function bindQuery(query: string, data: Record<string, unknown> = {}): SQ
   let count = 0;
   for (const match of query.matchAll(/\{\{\s*(\w+)\s*}}/g)) {
     parts.push(sql.raw(query.slice(position, match.index)));
-    const value = data[match[1]];
-    const parameter =
-      value instanceof Date
-        ? value.toISOString()
-        : Array.isArray(value)
-          ? JSON.stringify(value)
-          : typeof value === 'boolean'
-            ? Number(value)
-            : (value ?? null);
-    parts.push(sql`${parameter}`);
+    parts.push(sql`${normalizeParameter(data[match[1]])}`);
     position = match.index + match[0].length;
     count++;
   }
@@ -35,6 +63,25 @@ export async function rawQuery<T = any[]>(
   data: Record<string, unknown> = {},
 ): Promise<T> {
   return (await getDatabase().all(bindQuery(query, data))) as T;
+}
+
+export async function rawBatchQuery(queries: BoundRawQuery[]): Promise<any[][]> {
+  if (!queries.length) {
+    return [];
+  }
+
+  const db = env.DB;
+  const logQuery = env.LOG_QUERY === '1';
+  const statements = queries.map(({ sql: queryText, params }) => {
+    const { text, values } = compileRawQuery(queryText, params);
+    if (logQuery) {
+      console.debug('D1 batch query', { query: text, parameterCount: values.length });
+    }
+    return db.prepare(text).bind(...values);
+  });
+
+  const results = await db.batch(statements);
+  return results.map(result => result.results ?? []);
 }
 
 export function writeRawQuery(query: string, data: Record<string, unknown>) {

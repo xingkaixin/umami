@@ -1,9 +1,12 @@
 import { getDateWeeklySQL } from '@/db/dates';
 import { parseFilters } from '@/db/filters';
-import { rawQuery } from '@/db/query';
+import { type BoundRawQuery, rawQuery } from '@/db/query';
 import type { QueryFilters } from '@/lib/types';
 
-export async function getWeeklyTraffic(websiteId: string, filters: QueryFilters) {
+export async function buildWeeklyTrafficQuery(
+  websiteId: string,
+  filters: QueryFilters,
+): Promise<BoundRawQuery> {
   const { timezone = 'utc' } = filters;
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
     await parseFilters({
@@ -11,8 +14,8 @@ export async function getWeeklyTraffic(websiteId: string, filters: QueryFilters)
       websiteId,
     });
 
-  return rawQuery(
-    `
+  return {
+    sql: `
     select
       ${getDateWeeklySQL('website_event.created_at', timezone, queryParams)} as time,
       count(distinct website_event.session_id) as value
@@ -27,24 +30,28 @@ export async function getWeeklyTraffic(websiteId: string, filters: QueryFilters)
     group by time
     order by 1
     `,
-    queryParams,
-  ).then(formatResults);
+    params: queryParams,
+  };
 }
 
-function formatResults(data: any) {
-  const days = [];
+export function formatWeeklyTrafficResults(data: { time: string; value: number }[]) {
+  const lookup = new Map(data.map(({ time, value }) => [time, Number(value) || 0]));
+  const days: number[][] = [];
 
   for (let i = 0; i < 7; i++) {
-    days.push([]);
+    const hours: number[] = [];
 
     for (let j = 0; j < 24; j++) {
-      days[i].push(
-        Number(
-          data.find(({ time }) => time === `${i}:${j.toString().padStart(2, '0')}`)?.value || 0,
-        ),
-      );
+      hours.push(lookup.get(`${i}:${j.toString().padStart(2, '0')}`) || 0);
     }
+
+    days.push(hours);
   }
 
   return days;
+}
+
+export async function getWeeklyTraffic(websiteId: string, filters: QueryFilters) {
+  const { sql, params } = await buildWeeklyTrafficQuery(websiteId, filters);
+  return rawQuery(sql, params).then(formatWeeklyTrafficResults);
 }

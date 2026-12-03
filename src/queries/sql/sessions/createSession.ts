@@ -3,7 +3,7 @@ import { type NewSession, session } from '@/db/schema';
 import { FIELD_LENGTH } from '@/lib/constants';
 import { truncateString } from '@/lib/format';
 
-export async function createSession(data: NewSession) {
+export function buildCreateSessionStatement(data: NewSession) {
   const normalizedData: NewSession = {
     ...data,
     browser: truncateString(data.browser, FIELD_LENGTH.browser),
@@ -17,8 +17,12 @@ export async function createSession(data: NewSession) {
     distinctId: truncateString(data.distinctId, FIELD_LENGTH.distinctId),
   };
 
-  await getDatabase()
+  return getDatabase()
     .insert(session)
     .values(normalizedData)
     .onConflictDoNothing({ target: session.id });
+}
+
+export async function createSession(data: NewSession) {
+  await buildCreateSessionStatement(data);
 }

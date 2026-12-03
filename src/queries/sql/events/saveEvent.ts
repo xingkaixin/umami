@@ -1,10 +1,16 @@
 import { getDatabase } from '@/db/client';
 import { insertRows } from '@/db/insert';
 import { getPropertyValues } from '@/db/properties';
-import { eventData as eventDataTable, revenue as revenueTable, websiteEvent } from '@/db/schema';
+import {
+  eventData as eventDataTable,
+  type NewSession,
+  revenue as revenueTable,
+  websiteEvent,
+} from '@/db/schema';
 import { FIELD_LENGTH } from '@/lib/constants';
 import { uuid } from '@/lib/crypto';
 import { truncateString } from '@/lib/format';
+import { buildCreateSessionStatement } from '@/queries/sql/sessions/createSession';
 
 export interface SaveEventArgs {
   websiteId: string;
@@ -59,6 +65,9 @@ export interface SaveEventArgs {
   cls?: number;
   fcp?: number;
   ttfb?: number;
+
+  // Optional session record batched atomically with the event insert on cold hits.
+  session?: NewSession;
 }
 
 export async function saveEvent({
@@ -93,6 +102,7 @@ export async function saveEvent({
   cls,
   fcp,
   ttfb,
+  session,
 }: SaveEventArgs) {
   const websiteEventId = uuid();
 
@@ -142,7 +152,8 @@ export async function saveEvent({
     : [];
   const revenue = eventData?.revenue;
   const currency = eventData?.currency;
-  await db.batch([
+  const statements = [
+    ...(session ? [buildCreateSessionStatement(session)] : []),
     insertEvent,
     ...insertRows(db, eventDataTable, properties),
     ...(revenue > 0 && currency
@@ -159,5 +170,6 @@ export async function saveEvent({
           }),
         ]
       : []),
-  ]);
+  ];
+  await db.batch(statements as [typeof insertEvent, ...typeof statements]);
 }

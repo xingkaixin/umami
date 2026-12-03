@@ -1,5 +1,5 @@
 import { parseFilters } from '@/db/filters';
-import { rawQuery } from '@/db/query';
+import { type BoundRawQuery, rawQuery } from '@/db/query';
 import { FILTER_COLUMNS, SESSION_COLUMNS } from '@/lib/constants';
 import type { QueryFilters } from '@/lib/types';
 
@@ -14,11 +14,11 @@ export interface PageviewMetricsData {
   y: number;
 }
 
-export async function getPageviewMetrics(
+export async function buildPageviewMetricsQuery(
   websiteId: string,
   parameters: PageviewMetricsParameters,
   filters: QueryFilters,
-): Promise<PageviewMetricsData[]> {
+): Promise<BoundRawQuery> {
   const { type, limit = 500, offset = 0 } = parameters;
   let column = getPageviewColumn(type);
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
@@ -68,8 +68,8 @@ export async function getPageviewMetrics(
       ? `case when website_event.url_query != '' then website_event.url_path || '?' || website_event.url_query else website_event.url_path end`
       : column;
 
-  return rawQuery(
-    `
+  return {
+    sql: `
     select ${selectColumn} x,
       count(distinct website_event.session_id) as y
     from website_event
@@ -89,12 +89,21 @@ export async function getPageviewMetrics(
     limit ${limit}
     offset ${offset}
     `,
-    {
+    params: {
       ...queryParams,
       ...parameters,
       ...(type === 'fullPath' && filters.search ? { fullPathSearch: `%${filters.search}%` } : {}),
     },
-  );
+  };
+}
+
+export async function getPageviewMetrics(
+  websiteId: string,
+  parameters: PageviewMetricsParameters,
+  filters: QueryFilters,
+): Promise<PageviewMetricsData[]> {
+  const { sql, params } = await buildPageviewMetricsQuery(websiteId, parameters, filters);
+  return rawQuery(sql, params);
 }
 
 function getPageviewColumn(type: string) {

@@ -1,16 +1,24 @@
 import { count } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { getEventDataNumericStats } from '@/queries/sql/events/getEventDataNumericStats';
-import { getChannelMetrics } from '@/queries/sql/getChannelMetrics';
 import { saveEvent } from '@/queries/sql/events/saveEvent';
-import { getPageviewStats } from '@/queries/sql/pageviews/getPageviewStats';
+import { getChannelMetrics } from '@/queries/sql/getChannelMetrics';
+import { getWebsiteOverview } from '@/queries/sql/getWebsiteOverview';
+import { getWebsiteStats } from '@/queries/sql/getWebsiteStats';
+import { getWeeklyTraffic } from '@/queries/sql/getWeeklyTraffic';
+import { getPageviewMetrics } from '@/queries/sql/pageviews/getPageviewMetrics';
+import {
+  getPageviewAndSessionStats,
+  getPageviewStats,
+} from '@/queries/sql/pageviews/getPageviewStats';
 import { getPerformance } from '@/queries/sql/reports/getPerformance';
 import { createSession } from '@/queries/sql/sessions/createSession';
+import { getSessionMetrics } from '@/queries/sql/sessions/getSessionMetrics';
 import { saveSessionData } from '@/queries/sql/sessions/saveSessionData';
 import { env } from '@/test/cloudflare';
 import { createTestDatabase, resetTestDatabase } from '@/test/database';
 import { getDatabase } from './client';
-import { eventData, revenue, sessionData, websiteEvent } from './schema';
+import { eventData, revenue, session, sessionData, websiteEvent } from './schema';
 
 const websiteId = crypto.randomUUID();
 const sessionId = crypto.randomUUID();
@@ -228,4 +236,120 @@ test('uses the historical offset of session property timestamps outside the even
   });
   console.info('Historical property bucket:', result);
   expect(result).toEqual([{ t: '2026-01-01 08:00:00', y: 10 }]);
+});
+
+test('batches session creation with event insert atomically', async () => {
+  await saveEvent({
+    websiteId,
+    sessionId,
+    visitId,
+    eventType: 1,
+    urlPath: '/landing',
+    createdAt: new Date('2026-03-08T10:00:00Z'),
+    session: {
+      id: sessionId,
+      websiteId,
+      browser: 'chrome',
+      os: 'macOS',
+      device: 'desktop',
+      country: 'US',
+      createdAt: new Date('2026-03-08T10:00:00Z'),
+    },
+  });
+
+  const sessions = await getDatabase().select().from(session);
+  const events = await getDatabase().select().from(websiteEvent);
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0]).toMatchObject({ id: sessionId, browser: 'chrome', country: 'US' });
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ sessionId, urlPath: '/landing' });
+});
+
+test('getWebsiteOverview matches individual analytics queries in one D1 batch', async () => {
+  const createdAt = new Date('2026-03-08T10:00:00Z');
+  await createSession({
+    id: sessionId,
+    websiteId,
+    browser: 'chrome',
+    country: 'US',
+    createdAt,
+  });
+  await record('2026-03-08T10:00:00Z', {}, { urlPath: '/home', referrerDomain: 'google.com' });
+  await record('2026-03-08T10:05:00Z', {}, { urlPath: '/pricing', referrerDomain: 'google.com' });
+
+  const filters = { startDate, endDate, timezone: 'UTC', unit: 'day' };
+  const [overview, stats, pageviews, weekly, path, referrer, browser, country] = await Promise.all([
+    getWebsiteOverview(websiteId, filters),
+    getWebsiteStats(websiteId, filters),
+    getPageviewAndSessionStats(websiteId, filters),
+    getWeeklyTraffic(websiteId, filters),
+    getPageviewMetrics(websiteId, { type: 'path', limit: 10 }, filters),
+    getPageviewMetrics(websiteId, { type: 'referrer', limit: 10 }, filters),
+    getSessionMetrics(websiteId, { type: 'browser', limit: 10 }, filters),
+    getSessionMetrics(websiteId, { type: 'country' }, filters),
+  ]);
+
+  expect(overview.stats).toMatchObject(stats);
+  expect(overview.pageviews).toEqual(pageviews);
+  expect(overview.weekly).toEqual(weekly);
+  expect(overview.metrics).toEqual({ path, referrer, browser, country });
+});
+
+test('getWebsiteOverview returns empty results when startDate exceeds endDate in non-UTC timezone', async () => {
+  const result = await getWebsiteOverview(websiteId, {
+    startDate: new Date('2026-03-10T00:00:00Z'),
+    endDate: new Date('2026-03-09T23:59:59Z'),
+    timezone: 'America/New_York',
+    unit: 'day',
+  });
+
+  expect(result.stats).toEqual({
+    pageviews: 0,
+    visitors: 0,
+    visits: 0,
+    bounces: 0,
+    totaltime: 0,
+    comparison: { pageviews: 0, visitors: 0, visits: 0, bounces: 0, totaltime: 0 },
+  });
+  expect(result.pageviews).toEqual({ pageviews: [], sessions: [] });
+  expect(result.weekly).toHaveLength(7);
+  expect(result.metrics).toEqual({ path: [], referrer: [], browser: [], country: [] });
+});
+
+test('getWebsiteOverview keeps UTC semantics for date session property filters on stats and metrics', async () => {
+  await createSession({
+    id: sessionId,
+    websiteId,
+    browser: 'chrome',
+    country: 'US',
+    createdAt: new Date('2026-03-08T10:00:00Z'),
+  });
+  await record('2026-03-08T10:00:00Z', {}, { urlPath: '/home' });
+  await saveSessionData({
+    websiteId,
+    sessionId,
+    // 2026-03-08T02:00:00Z is 2026-03-08 in UTC, but 2026-03-07 in America/New_York.
+    sessionData: { signupDate: '2026-03-08T02:00:00Z' },
+    createdAt: new Date('2026-03-08T10:00:00Z'),
+  });
+
+  const sessionPropertyFilters = [
+    { propertyName: 'signupDate', dataType: 4, operator: 'eq' as const, value: '2026-03-08' },
+  ];
+  const overview = await getWebsiteOverview(websiteId, {
+    startDate,
+    endDate,
+    timezone: 'America/New_York',
+    unit: 'day',
+    sessionPropertyFilters,
+  });
+  const standaloneStats = await getWebsiteStats(websiteId, {
+    startDate,
+    endDate,
+    sessionPropertyFilters,
+  });
+
+  expect(overview.stats).toMatchObject(standaloneStats);
+  expect(overview.stats.pageviews).toBe(1);
+  expect(overview.metrics.path).toEqual([{ x: '/home', y: 1 }]);
 });

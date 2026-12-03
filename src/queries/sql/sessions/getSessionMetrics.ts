@@ -1,5 +1,5 @@
 import { parseFilters } from '@/db/filters';
-import { rawQuery } from '@/db/query';
+import { type BoundRawQuery, rawQuery } from '@/db/query';
 import { FILTER_COLUMNS, SESSION_COLUMNS } from '@/lib/constants';
 import type { QueryFilters } from '@/lib/types';
 
@@ -9,11 +9,11 @@ export interface SessionMetricsParameters {
   offset?: number | string;
 }
 
-export async function getSessionMetrics(
+export async function buildSessionMetricsQuery(
   websiteId: string,
   parameters: SessionMetricsParameters,
   filters: QueryFilters,
-) {
+): Promise<BoundRawQuery> {
   const { type, limit = 500, offset = 0 } = parameters;
   let column = FILTER_COLUMNS[type] || type;
   const { filterQuery, joinSessionQuery, cohortQuery, excludeBounceQuery, queryParams } =
@@ -32,8 +32,8 @@ export async function getSessionMetrics(
     column = `lower(substr(${type}, 1, 2))`;
   }
 
-  return rawQuery(
-    `
+  return {
+    sql: `
     select 
       ${column} x,
       count(distinct website_event.session_id) y
@@ -53,6 +53,15 @@ export async function getSessionMetrics(
     limit ${limit}
     offset ${offset}
     `,
-    { ...queryParams, ...parameters },
-  );
+    params: { ...queryParams, ...parameters },
+  };
+}
+
+export async function getSessionMetrics(
+  websiteId: string,
+  parameters: SessionMetricsParameters,
+  filters: QueryFilters,
+) {
+  const { sql, params } = await buildSessionMetricsQuery(websiteId, parameters, filters);
+  return rawQuery(sql, params);
 }
