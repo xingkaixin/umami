@@ -2,10 +2,10 @@ import { Box, Button, Icon, Row, Tooltip, TooltipTrigger } from '@umami/react-ze
 import { produce } from 'immer';
 import { Fragment, useEffect, useRef } from 'react';
 import { Group, type GroupImperativeHandle, Panel, Separator } from 'react-resizable-panels';
-import { v4 as uuid } from 'uuid';
 import { useBoard } from '@/components/hooks';
 import { GripHorizontal, Plus } from '@/components/icons';
 import { getBoardEntity, getBoardType, requiresBoardEntity } from '@/lib/boards';
+import { createEmptyBoardRow } from '../BoardProvider';
 import { BoardEditRow } from './BoardEditRow';
 import { BUTTON_ROW_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from './boardConstants';
 
@@ -56,7 +56,7 @@ export function BoardEditBody({ requiresBoardWebsite = true }: { requiresBoardWe
         if (!draft.rows) {
           draft.rows = [];
         }
-        draft.rows.push({ id: uuid(), columns: [{ id: uuid(), component: null }] });
+        draft.rows.push(createEmptyBoardRow());
       }),
     });
   };
@@ -64,7 +64,7 @@ export function BoardEditBody({ requiresBoardWebsite = true }: { requiresBoardWe
   const handleRemoveRow = (id: string) => {
     updateBoard({
       parameters: produce(board.parameters, draft => {
-        if (!draft.rows) {
+        if (!draft.rows || draft.rows.length <= 1) {
           return;
         }
 

@@ -175,8 +175,8 @@ export function BoardEditRow({
             <Tooltip placement="left">Add column</Tooltip>
           </TooltipTrigger>
           <TooltipTrigger delay={0}>
-            <Button variant="outline" onPress={() => onRemove(rowId)}>
-              <Icon>
+            <Button variant="outline" isDisabled={rowCount <= 1} onPress={() => onRemove(rowId)}>
+              <Icon color={rowCount <= 1 ? 'muted' : undefined}>
                 <Minus />
               </Icon>
             </Button>

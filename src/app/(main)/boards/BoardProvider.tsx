@@ -21,18 +21,25 @@ export interface BoardContextValue {
 
 export const BoardContext = createContext<BoardContextValue>(null);
 
+export function createEmptyBoardRow() {
+  return { id: uuid(), columns: [{ id: uuid(), component: null }] };
+}
+
 const createDefaultBoard = (): Partial<Board> => ({
   type: BOARD_TYPES.mixed,
   name: '',
   description: '',
   parameters: {
-    rows: [{ id: uuid(), columns: [{ id: uuid(), component: null }] }],
+    rows: [createEmptyBoardRow()],
   },
 });
 
-function sanitizeBoardParameters(parameters?: BoardParameters): BoardParameters | undefined {
-  if (!parameters?.rows) {
-    return parameters;
+export function sanitizeBoardParameters(
+  parameters?: BoardParameters,
+  editing = false,
+): BoardParameters | undefined {
+  if (!parameters?.rows?.length) {
+    return editing ? { ...parameters, rows: [createEmptyBoardRow()] } : parameters;
   }
 
   return {
@@ -82,13 +89,13 @@ export function BoardProvider({
       const nextBoard = {
         ...data,
         type: getBoardType(data, { coerceDashboard: true }),
-        parameters: sanitizeBoardParameters(data.parameters),
+        parameters: sanitizeBoardParameters(data.parameters, editing),
       };
 
       boardRef.current = nextBoard;
       setBoard(nextBoard);
     }
-  }, [data]);
+  }, [data, editing]);
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: (boardData: Partial<Board>) => {

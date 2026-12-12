@@ -1,44 +1,24 @@
 'use client';
 import { Loading, useToast } from '@umami/react-zen';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { v4 as uuid } from 'uuid';
-import { BoardContext, type LayoutGetter } from '@/app/(main)/boards/BoardProvider';
-import { getComponentDefinition } from '@/app/(main)/boards/boardComponentRegistry';
+import {
+  BoardContext,
+  createEmptyBoardRow,
+  type LayoutGetter,
+  sanitizeBoardParameters,
+} from '@/app/(main)/boards/BoardProvider';
 import { useApi, useDashboardQuery, useMessages, useModified } from '@/components/hooks';
 import { BOARD_TYPES } from '@/lib/boards';
-import type { Board, BoardParameters } from '@/lib/types';
+import type { Board } from '@/lib/types';
 
 const createDefaultBoard = (): Partial<Board> => ({
   type: BOARD_TYPES.dashboard,
   name: '',
   description: '',
   parameters: {
-    rows: [{ id: uuid(), columns: [{ id: uuid(), component: null }] }],
+    rows: [createEmptyBoardRow()],
   },
 });
-
-function sanitizeBoardParameters(parameters?: BoardParameters): BoardParameters | undefined {
-  if (!parameters?.rows) {
-    return parameters;
-  }
-
-  return {
-    ...parameters,
-    rows: parameters.rows.map(row => ({
-      ...row,
-      columns: row.columns.map(column => {
-        if (column.component && !getComponentDefinition(column.component.type)) {
-          return {
-            ...column,
-            component: null,
-          };
-        }
-
-        return column;
-      }),
-    })),
-  };
-}
 
 export function DashboardProvider({
   editing = false,
@@ -63,10 +43,10 @@ export function DashboardProvider({
     if (data) {
       setBoard({
         ...data,
-        parameters: sanitizeBoardParameters(data.parameters),
+        parameters: sanitizeBoardParameters(data.parameters, editing),
       });
     }
-  }, [data]);
+  }, [data, editing]);
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: (boardData: Partial<Board>) => {
