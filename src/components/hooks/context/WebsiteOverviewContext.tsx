@@ -47,7 +47,7 @@ export function WebsiteOverviewProvider({
       });
 
       queryClient.setQueryData(
-        ['websites:stats', { websiteId, compare: undefined, startAt, endAt, ...filters }],
+        ['websites:stats', { websiteId, compare: undefined, startAt, endAt, timezone, ...filters }],
         data.stats,
       );
       queryClient.setQueryData(

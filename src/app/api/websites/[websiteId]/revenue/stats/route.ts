@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { filterParams, withDateRange } from '@/lib/schema';
+import { filterParams, timezoneParam, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import type { RevenuParameters } from '@/queries/sql/reports/getRevenueChart';
 import { getRevenueStats } from '@/queries/sql/reports/getRevenueStats';
@@ -12,6 +12,7 @@ export async function GET(
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
   const schema = withDateRange({
+    compareTimezone: timezoneParam.optional(),
     currency: z.string(),
     ...filterParams,
   });
@@ -37,6 +38,7 @@ export async function GET(
     parameters.startDate,
     parameters.endDate,
     new Date(),
+    query.compareTimezone ?? parameters.timezone,
   );
   const comparisonParameters = { ...parameters, startDate, endDate };
 

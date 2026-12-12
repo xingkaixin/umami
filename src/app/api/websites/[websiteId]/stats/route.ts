@@ -1,7 +1,7 @@
 import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { filterParams, withDateRange } from '@/lib/schema';
+import { filterParams, timezoneParam, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import { getWebsiteStats } from '@/queries/sql';
 
@@ -10,6 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
   const schema = withDateRange({
+    compareTimezone: timezoneParam.optional(),
     ...filterParams,
   });
 
@@ -32,6 +33,7 @@ export async function GET(
     filters.startDate,
     filters.endDate,
     new Date(),
+    query.compareTimezone ?? filters.timezone,
   );
 
   const [data, comparison] = await Promise.all([

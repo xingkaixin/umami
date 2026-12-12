@@ -32,6 +32,8 @@ export async function GET(
       filters.compare,
       filters.startDate,
       filters.endDate,
+      undefined,
+      filters.timezone,
     );
 
     const [current, compare] = await Promise.all([

@@ -44,8 +44,8 @@ export async function getWebsiteOverview(websiteId: string, filters: QueryFilter
     };
   }
 
-  // Standalone /stats and /metrics do not receive the dashboard timezone, so date-typed
-  // property filters use UTC there; match that exact semantics here for cache parity.
+  // Standalone stats and metrics use UTC for date properties. The dashboard timezone only
+  // determines calendar boundaries for comparisons.
   const utcFilters: QueryFilters = { ...filters, timezone: undefined };
 
   const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
@@ -53,6 +53,7 @@ export async function getWebsiteOverview(websiteId: string, filters: QueryFilter
     startDate,
     endDate,
     new Date(),
+    filters.timezone,
   );
   const hasCompareRange =
     Boolean(compareStartDate && compareEndDate) && +compareStartDate <= +compareEndDate;

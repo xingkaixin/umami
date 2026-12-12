@@ -24,17 +24,22 @@ export function useWebsiteStatsQuery(
   options?: UseQueryOptions<WebsiteStatsData, Error, WebsiteStatsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters();
   const overview = useWebsiteOverviewContext();
   const managedByOverview = Boolean(overview && overview.websiteId === websiteId && !compare);
-  const deferredByOverview = Boolean(
-    managedByOverview && (overview.isFetching || overview.error),
-  );
+  const deferredByOverview = Boolean(managedByOverview && (overview.isFetching || overview.error));
 
   const result = useQuery<WebsiteStatsData>({
-    queryKey: ['websites:stats', { websiteId, compare, startAt, endAt, ...filters }],
-    queryFn: () => get(`/websites/${websiteId}/stats`, { compare, startAt, endAt, ...filters }),
+    queryKey: ['websites:stats', { websiteId, compare, startAt, endAt, timezone, ...filters }],
+    queryFn: () =>
+      get(`/websites/${websiteId}/stats`, {
+        compare,
+        startAt,
+        endAt,
+        compareTimezone: timezone,
+        ...filters,
+      }),
     ...options,
     enabled: (options?.enabled ?? Boolean(websiteId)) && !deferredByOverview,
   });

@@ -21,7 +21,7 @@ export async function getWebsiteListCharts(
   websiteIds: string[],
   {
     startDate,
-    endDate,
+    endDate: requestedEnd,
     timezone = DEFAULT_TIMEZONE,
     eventType,
   }: {
@@ -35,6 +35,8 @@ export async function getWebsiteListCharts(
     return {};
   }
 
+  // All three list charts use 12-hour buckets. A future bucket looks like a drop to zero.
+  const endDate = new Date(Math.min(+requestedEnd, Date.now()));
   const points = await queryChartPoints(websiteIds, startDate, endDate, timezone, eventType);
 
   return formatResults({ points, websiteIds, startDate, endDate, timezone });

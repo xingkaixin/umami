@@ -1,7 +1,7 @@
 import { getCompareDate } from '@/lib/date';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { filterParams, withDateRange } from '@/lib/schema';
+import { filterParams, timezoneParam, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import { getWebsiteEventStats } from '@/queries/sql/events/getWebsiteEventStats';
 
@@ -10,6 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
   const schema = withDateRange({
+    compareTimezone: timezoneParam.optional(),
     ...filterParams,
   });
 
@@ -27,20 +28,22 @@ export async function GET(
 
   const filters = await getQueryFilters(query, websiteId);
 
-  const data = await getWebsiteEventStats(websiteId, filters);
-
   const { startDate, endDate } = getCompareDate(
     filters.compare ?? 'prev',
     filters.startDate,
     filters.endDate,
     new Date(),
+    query.compareTimezone ?? filters.timezone,
   );
 
-  const comparison = await getWebsiteEventStats(websiteId, {
-    ...filters,
-    startDate,
-    endDate,
-  });
+  const [data, comparison] = await Promise.all([
+    getWebsiteEventStats(websiteId, filters),
+    getWebsiteEventStats(websiteId, {
+      ...filters,
+      startDate,
+      endDate,
+    }),
+  ]);
 
   return json({ data: { ...data, comparison } });
 }

@@ -31,13 +31,13 @@ export function useRevenueStatsQuery(
   options?: UseQueryOptions<RevenueStatsData, Error, RevenueStatsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters({ includePagination: false });
 
   return useQuery<RevenueStatsData>({
     queryKey: [
       'websites:revenue:stats',
-      { websiteId, currency, compare, startAt, endAt, ...filters },
+      { websiteId, currency, compare, startAt, endAt, timezone, ...filters },
     ],
     queryFn: () =>
       get(`/websites/${websiteId}/revenue/stats`, {
@@ -45,6 +45,7 @@ export function useRevenueStatsQuery(
         compare,
         startAt,
         endAt,
+        compareTimezone: timezone,
         ...filters,
       }),
     enabled: !!(websiteId && currency),
