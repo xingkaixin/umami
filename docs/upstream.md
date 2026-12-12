@@ -6,19 +6,58 @@ upstream synchronization marker.
 
 ## Review checkpoints
 
-Last reviewed: **2026-12-03** against fork commit `31c67ef7e072b18cf47c9f075299b8d6f208ebd7`.
+Last reviewed: **2026-12-12** against fork commit `327defe28eab1c12673d53d12917984b6079cd93`.
 
 | Upstream branch | Reviewed through | Release context |
 | --- | --- | --- |
 | `master` | [`71b7be542490e6b7b342e4cf6873af592fbc1833`](https://github.com/umami-software/umami/commit/71b7be542490e6b7b342e4cf6873af592fbc1833) | v3.5.1 and the following dependency security updates |
-| `dev` | [`1cf3962e26551e1c74b67740ee97704fc0008a04`](https://github.com/umami-software/umami/commit/1cf3962e26551e1c74b67740ee97704fc0008a04) | Merged into `master` through 2026-12-01 |
+| `dev` | [`d583a1774123f35c1cea75d201468ffcaa8a6b6b`](https://github.com/umami-software/umami/commit/d583a1774123f35c1cea75d201468ffcaa8a6b6b) | 183 new non-merge commits since `1cf3962e2`, through 2026-12-11 PDT |
 
 These are review checkpoints, not merge bases or claims of feature parity.
 The review compared release changes and relevant source code with the fork's
 existing selective ports. Older deferred work stays in the decisions below;
 it does not need another discovery pass unless its scope or implementation changes.
 
-## Ported in this review
+## 2026-12-12 review
+
+`master` was unchanged. The review excluded both previous checkpoints,
+`71b7be542490e6b7b342e4cf6873af592fbc1833` and `1cf3962e26551e1c74b67740ee97704fc0008a04`.
+
+### Ported
+
+| Upstream commit | Behavior | Adaptation |
+| --- | --- | --- |
+| [`403807fb429ffd15633e5f0784d5d9a37b9f5f57`](https://github.com/umami-software/umami/commit/403807fb429ffd15633e5f0784d5d9a37b9f5f57) | Check raw team and base path prefixes before decoding encoded separators | Keep the read-only token policy, relative API URL handling and separate token-management route guards |
+| [`04b3c661ccc8aa08a2515672e730149d8e1142fa`](https://github.com/umami-software/umami/commit/04b3c661ccc8aa08a2515672e730149d8e1142fa) | Revoke link and pixel shares on deletion | Use a D1 batch and reject legacy tokens for missing or soft-deleted entities |
+| [`a0e945f3ec3e35a2a8719bcf448aa80b4b1c8918`](https://github.com/umami-software/umami/commit/a0e945f3ec3e35a2a8719bcf448aa80b4b1c8918) | Restrict heatmap previews to the configured website origin | Check the resolved URL before returning the iframe snapshot |
+| [`7f38a87de88a3cdbf4732353559ae1ed382114e8`](https://github.com/umami-software/umami/commit/7f38a87de88a3cdbf4732353559ae1ed382114e8) | Pin GitHub Actions by SHA | Verified release tags for all five actions in the Cloudflare workflow, keeping their current major versions |
+| [`8ef14447883995a2d6482d244f2f32b55a1f97c4`](https://github.com/umami-software/umami/commit/8ef14447883995a2d6482d244f2f32b55a1f97c4) | Prevent duplicate team membership on simultaneous joins and invitations | Use one conditional INSERT in D1 and retain the existing duplicate-member response. Existing rows are untouched |
+| [`ea26376aec46aaaee191ea871b9457308b91feff`](https://github.com/umami-software/umami/commit/ea26376aec46aaaee191ea871b9457308b91feff) | Limit event and session data to the first 50 flattened properties per payload | Stop collecting properties once 50 rows have been produced |
+| [`b590fe772696db352d7173d53c21c7c61fd53546`](https://github.com/umami-software/umami/commit/b590fe772696db352d7173d53c21c7c61fd53546) | Bound event types and paging fields to positive signed 32-bit integers | Validate in shared Zod schemas before computing offsets or issuing queries |
+| [`f28d429946ed37f53dac6f22b6d832913cf20f63`](https://github.com/umami-software/umami/commit/f28d429946ed37f53dac6f22b6d832913cf20f63), [`b0a5ba85005865bf8819e7bb230e642f3e86f5c5`](https://github.com/umami-software/umami/commit/b0a5ba85005865bf8819e7bb230e642f3e86f5c5), [`8c88831a53b672acbd25041213bd660e222d8ac1`](https://github.com/umami-software/umami/commit/8c88831a53b672acbd25041213bd660e222d8ac1) | Keep vertical click positions and use representative preview dimensions for each viewport group | Use the widest matching breakpoint and the most common recorded width. Preserve the weighted sizing for scroll reports |
+| [`533c4552443b44b6f0bd0fa6cc30171d52ea96bc`](https://github.com/umami-software/umami/commit/533c4552443b44b6f0bd0fa6cc30171d52ea96bc), [`7f3d214d04c8e4bf2aee8b453b04e38a832545b7`](https://github.com/umami-software/umami/commit/7f3d214d04c8e4bf2aee8b453b04e38a832545b7) | Keep the scroll overlay aligned with the preview and stabilize canvas width | Size the overlay to the content and reserve the scrollbar gutter in the existing heatmap view |
+| [`e94bf29119b3e454b455cc8ceb34593ac5719af7`](https://github.com/umami-software/umami/commit/e94bf29119b3e454b455cc8ceb34593ac5719af7) | Keep calendar comparisons aligned through daylight saving transitions | Ported the range calculation only. Pass the timezone to the D1 overview and individual reports. The stats requests use compareTimezone to keep UTC date-property filtering intact |
+| [`d02ad65d21ec0896a2f7b6710c21707b3a25826e`](https://github.com/umami-software/umami/commit/d02ad65d21ec0896a2f7b6710c21707b3a25826e), [`ab0ac1fc20d5839eed8e27916eb317569eaae8d9`](https://github.com/umami-software/umami/commit/ab0ac1fc20d5839eed8e27916eb317569eaae8d9) | Normalize legacy picker aliases and use a fixed test instant | Share the alias table between API and picker, including the Argentina aliases and the Jayapura correction needed for parity |
+| [`72778fba50f402e85661995841cc25712de194bf`](https://github.com/umami-software/umami/commit/72778fba50f402e85661995841cc25712de194bf), [`4927349967ec4d78ebee85e80981c3f86209bd08`](https://github.com/umami-software/umami/commit/4927349967ec4d78ebee85e80981c3f86209bd08) | Remove future half-day buckets and run event comparison queries concurrently | Clamp the end once in the D1 list chart query for websites, links and pixels. Keep the existing event response shape |
+| [`e3f7e797e53d5ae1360b7392b6a96dd63f628ce4`](https://github.com/umami-software/umami/commit/e3f7e797e53d5ae1360b7392b6a96dd63f628ce4), [`4adae146c9ae8a2f2654d089d118512b1b2962f1`](https://github.com/umami-software/umami/commit/4adae146c9ae8a2f2654d089d118512b1b2962f1), [`c270c9cc9615e26ce67111736ed7237231f67ac6`](https://github.com/umami-software/umami/commit/c270c9cc9615e26ce67111736ed7237231f67ac6) | Carry omitted duration units forward, skip untyped expanded metrics requests and show untranslated API errors | Use the original server message when the translation is missing |
+| [`060d07f23e89585cdd94b6d6dbb3b7d8f7f7ee03`](https://github.com/umami-software/umami/commit/060d07f23e89585cdd94b6d6dbb3b7d8f7f7ee03) | Keep the final board row and recover empty layouts in edit mode | Share the row factory and sanitization between the existing board and dashboard editors |
+| [`bc60c88e8c77b96eb395a8860fee02324c1cf396`](https://github.com/umami-software/umami/commit/bc60c88e8c77b96eb395a8860fee02324c1cf396), [`83658dda4aa1cf95c2432734387b45abba589c25`](https://github.com/umami-software/umami/commit/83658dda4aa1cf95c2432734387b45abba589c25), [`56e646f53913809f95ed814ae0f78b1a9cb1cd11`](https://github.com/umami-software/umami/commit/56e646f53913809f95ed814ae0f78b1a9cb1cd11) | Prevent overlapping weekly labels, allow mobile filter menus to scroll and correct Japanese translations | Retain react-zen 0.255 and use its available-height rules. Limit translations to local keys |
+
+### Other decisions
+
+| Status | Changes | Decision |
+| --- | --- | --- |
+| Already covered | Tracker isolation (`7e6891396`), portable CI (`23f3ceedf`), numeric expanded views (`f1e051d34`) | The local tests already restore listeners, timers and history. CI uses a GitHub-hosted runner. D1 returns numeric pageview totals and the table already formats numbers |
+| Deferred | react-zen 1.x, Tailwind, Recharts, redesigned navigation, tables, filters, forms, board sources and share settings | Keep the existing UI and board permission model. Revisit styling, hydration and navigation fixes tied to those new components with the redesign |
+| Deferred | User config API, installation inventory, update checks, theme options, Tajik, session property pages, new compare chart, goal and funnel overview endpoints and expanded breakdowns | Separate functionality and storage or query work. Retain current report routes and preferences |
+| Deferred | Dependabot schedule (`bf8ba941f`) | Upstream targets `dev`. Automatic update PRs for this fork are a separate workflow decision |
+| Not applicable | ClickHouse escaping and hourly reset rollups, Prisma startup, Docker, cloud CD, hosted quotas, Google integrations, annotations and error-report UI | These services, pages and deployment paths are absent from this fork |
+
+## 2026-12-03 review
+
+Reviewed against fork commit `31c67ef7e072b18cf47c9f075299b8d6f208ebd7`.
+
+### Ported
 
 The source SHAs identify provenance. Implementations are adapted to this fork,
 not cherry-picked together with unrelated upstream code.
@@ -43,7 +82,7 @@ not cherry-picked together with unrelated upstream code.
 | [`397a8ed043525a2e26ab914a1e8eb17537f8c24b`](https://github.com/umami-software/umami/commit/397a8ed043525a2e26ab914a1e8eb17537f8c24b), [`1cf3962e26551e1c74b67740ee97704fc0008a04`](https://github.com/umami-software/umami/commit/1cf3962e26551e1c74b67740ee97704fc0008a04) (`error.tsx` only) | Add recoverable `src/app/(main)/error.tsx` route error boundary using `reset` | Made `reset` optional and fall back to `window.location.reload()` because vinext's server error boundary render passes `{ error }` without `reset` |
 | [`19564c80fb9bc0cafbd180bf460b8e95be1bd2d2`](https://github.com/umami-software/umami/commit/19564c80fb9bc0cafbd180bf460b8e95be1bd2d2) (locale fallback only), [`05d6bc5d16924353cda65bf4f09dd77692dea110`](https://github.com/umami-software/umami/commit/05d6bc5d16924353cda65bf4f09dd77692dea110), [`32830c38e6e4417221ea5de552038c7aec977d51`](https://github.com/umami-software/umami/commit/32830c38e6e4417221ea5de552038c7aec977d51), [`fc9b1256dada8628590518fee361119998f67139`](https://github.com/umami-software/umami/commit/fc9b1256dada8628590518fee361119998f67139) | Deep English fallback for missing translations, default to English while loading, fix `ur-PK`/`si-LK`/`ga-ES` date locales and Russian `breakdown` label | Skipped the Google Ads account picker from `19564c80` |
 
-## Other review decisions
+### Other review decisions
 
 | Status | Changes | Decision |
 | --- | --- | --- |
