@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ROLES } from '@/lib/constants';
 import { parseRequest } from '@/lib/request';
 import { badRequest, json, notFound } from '@/lib/response';
-import { createTeamUser, getTeamByAccessCode, getTeamUser } from '@/queries/drizzle';
+import { createTeamUser, getTeamByAccessCode } from '@/queries/drizzle';
 
 export async function POST(request: Request) {
   const schema = z.object({
@@ -23,13 +23,11 @@ export async function POST(request: Request) {
     return notFound({ message: 'Team not found.', code: 'team-not-found' });
   }
 
-  const teamUser = await getTeamUser(team.id, auth.user.id);
+  const teamUser = await createTeamUser(auth.user.id, team.id, ROLES.teamMember);
 
-  if (teamUser) {
+  if (!teamUser) {
     return badRequest({ message: 'User is already a team member.' });
   }
 
-  const user = await createTeamUser(auth.user.id, team.id, ROLES.teamMember);
-
-  return json(user);
+  return json(teamUser);
 }

@@ -3,7 +3,7 @@ import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, teamRoleParam } from '@/lib/schema';
 import { canUpdateTeam, canViewTeam } from '@/permissions';
-import { createTeamUser, getTeamUser, getTeamUsers } from '@/queries/drizzle';
+import { createTeamUser, getTeamUsers } from '@/queries/drizzle';
 
 export async function GET(request: Request, { params }: { params: Promise<{ teamId: string }> }) {
   const schema = z.object({
@@ -50,13 +50,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tea
 
   const { userId, role } = body;
 
-  const teamUser = await getTeamUser(teamId, userId);
+  const teamUser = await createTeamUser(userId, teamId, role);
 
-  if (teamUser) {
+  if (!teamUser) {
     return badRequest({ message: 'User is already a member of the Team.' });
   }
 
-  const users = await createTeamUser(userId, teamId, role);
-
-  return json(users);
+  return json(teamUser);
 }

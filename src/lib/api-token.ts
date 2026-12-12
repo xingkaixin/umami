@@ -43,9 +43,15 @@ function toPrefix(value: string): string {
 // request.url keeps the raw path sent by the client, which can be percent-encoded,
 // use repeated slashes or different casing, or go through basePath/team/API_URL rewrites.
 function normalizeApiPathname(url: string): string | null {
+  const basePath = toPrefix(process.env.basePath || process.env.BASE_PATH || '');
   let decoded: string;
   try {
-    decoded = decodeURIComponent(new URL(url).pathname);
+    let raw = new URL(url).pathname;
+    if (basePath !== '/' && raw.toLowerCase().startsWith(`${basePath}/`)) {
+      raw = raw.slice(basePath.length);
+    }
+    // The team rewrite matches a single raw segment even when it contains an encoded slash.
+    decoded = decodeURIComponent(raw.replace(/^\/teams\/[^/]+(?=\/)/i, ''));
   } catch {
     return null;
   }
@@ -62,7 +68,6 @@ function normalizeApiPathname(url: string): string | null {
 
   let path = `/${segments.join('/')}`.toLowerCase();
 
-  const basePath = toPrefix(process.env.basePath || process.env.BASE_PATH || '');
   if (basePath !== '/' && (path === basePath || path.startsWith(`${basePath}/`))) {
     path = path.slice(basePath.length) || '/';
   }

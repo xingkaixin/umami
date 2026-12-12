@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, isNull, or } from 'drizzle-orm';
 import { getDatabase } from '@/db/client';
 import { contains, paginate } from '@/db/pagination';
-import { type NewPixel, pixel } from '@/db/schema';
+import { type NewPixel, pixel, share } from '@/db/schema';
 import { sanitizeSortFilters } from '@/lib/sort';
 import type { QueryFilters } from '@/lib/types';
 
@@ -62,5 +62,10 @@ export async function updatePixel(id: string, data: Partial<NewPixel>) {
 }
 
 export async function deletePixel(id: string) {
-  return getDatabase().delete(pixel).where(eq(pixel.id, id)).returning().get();
+  const db = getDatabase();
+  const [, [deleted]] = await db.batch([
+    db.delete(share).where(eq(share.entityId, id)),
+    db.delete(pixel).where(eq(pixel.id, id)).returning(),
+  ]);
+  return deleted;
 }

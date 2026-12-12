@@ -333,7 +333,7 @@ function getWebsiteOrigin(domain?: string | null) {
   return new URL(`${protocol}://${host}`);
 }
 
-function buildHeatmapPageUrl(domain: string | null | undefined, urlPath: string) {
+export function buildHeatmapPageUrl(domain: string | null | undefined, urlPath: string) {
   try {
     const origin = getWebsiteOrigin(domain);
 
@@ -341,7 +341,8 @@ function buildHeatmapPageUrl(domain: string | null | undefined, urlPath: string)
       return null;
     }
 
-    return new URL(urlPath || '/', origin).toString();
+    const url = new URL(urlPath || '/', origin);
+    return url.origin === origin.origin ? url.toString() : null;
   } catch {
     return null;
   }

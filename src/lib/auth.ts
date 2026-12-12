@@ -15,6 +15,8 @@ import type { BoardParameters } from '@/lib/types';
 import { ensureArray } from '@/lib/utils';
 import { getApiTokenByHash, touchApiTokenLastUsed } from '@/queries/drizzle/apiToken';
 import { getBoard, getBoardShareEntityRecords } from '@/queries/drizzle/board';
+import { getLink } from '@/queries/drizzle/link';
+import { getPixel } from '@/queries/drizzle/pixel';
 import { getShare } from '@/queries/drizzle/share';
 import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getTwoFactorAuth } from '@/queries/drizzle/twoFactor';
@@ -214,6 +216,12 @@ export async function parseShareToken(request: Request) {
     if (!share || share.shareType !== token.shareType || share.entityId !== entityId) {
       log('Share token rejected: share not found');
       return null;
+    }
+
+    if (share.shareType === ENTITY_TYPE.link || share.shareType === ENTITY_TYPE.pixel) {
+      const entity =
+        share.shareType === ENTITY_TYPE.link ? await getLink(entityId) : await getPixel(entityId);
+      if (!entity || entity.deletedAt) return null;
     }
 
     const current = { ...token, parameters: share.parameters };

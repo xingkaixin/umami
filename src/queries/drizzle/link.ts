@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, isNull, or } from 'drizzle-orm';
 import { getDatabase } from '@/db/client';
 import { contains, paginate } from '@/db/pagination';
-import { link, type NewLink } from '@/db/schema';
+import { link, type NewLink, share } from '@/db/schema';
 import { sanitizeSortFilters } from '@/lib/sort';
 import type { QueryFilters } from '@/lib/types';
 
@@ -66,5 +66,10 @@ export async function updateLink(id: string, data: Partial<NewLink>) {
 }
 
 export async function deleteLink(id: string) {
-  return getDatabase().delete(link).where(eq(link.id, id)).returning().get();
+  const db = getDatabase();
+  const [, [deleted]] = await db.batch([
+    db.delete(share).where(eq(share.entityId, id)),
+    db.delete(link).where(eq(link.id, id)).returning(),
+  ]);
+  return deleted;
 }

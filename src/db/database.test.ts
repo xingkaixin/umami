@@ -1,7 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { ENTITY_TYPE } from '@/lib/constants';
 import { reserveAttempt } from '@/lib/two-factor/rate-limit';
+import { createLink, deleteLink } from '@/queries/drizzle/link';
+import { createPixel, deletePixel } from '@/queries/drizzle/pixel';
+import { createShare, getShare } from '@/queries/drizzle/share';
 import { createTeam } from '@/queries/drizzle/team';
+import { createTeamUser } from '@/queries/drizzle/teamUser';
 import {
   confirmTwoFactorSetup,
   consumeOtp,
@@ -40,6 +45,40 @@ describe('D1 data access', () => {
     });
     expect(await db.select().from(teamUser).get()).toMatchObject({ teamId, userId });
   });
+
+  it('inserts a team membership only once across concurrent joins', async () => {
+    const teamId = crypto.randomUUID();
+    const userId = crypto.randomUUID();
+    const results = await Promise.all([
+      createTeamUser(userId, teamId, 'team-member'),
+      createTeamUser(userId, teamId, 'team-member'),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await getDatabase().select().from(teamUser)).toHaveLength(1);
+  });
+
+  it.each([ENTITY_TYPE.link, ENTITY_TYPE.pixel])(
+    'deletes shares with entity type %i',
+    async shareType => {
+      const id = crypto.randomUUID();
+      const entity = { id, name: 'Test', slug: 'test' };
+      if (shareType === ENTITY_TYPE.link) {
+        await createLink({ ...entity, url: 'https://example.com' });
+      } else {
+        await createPixel(entity);
+      }
+      const record = await createShare({
+        id: crypto.randomUUID(),
+        entityId: id,
+        name: 'Share',
+        shareType,
+        slug: 'shared',
+        parameters: {},
+      });
+      await (shareType === ENTITY_TYPE.link ? deleteLink(id) : deletePixel(id));
+      expect(await getShare(record.id)).toBeNull();
+    },
+  );
 
   it('rolls back all writes if a batch violates a constraint', async () => {
     const db = getDatabase();

@@ -58,9 +58,15 @@ export function getTeamUsers(teamId: string, filters: QueryFilters = {}) {
 }
 
 export function createTeamUser(userId: string, teamId: string, role: string) {
+  const now = new Date().toISOString();
   return getDatabase()
     .insert(teamUser)
-    .values({ id: uuid(), userId, teamId, role })
+    .select(sql`
+      select ${uuid()}, ${teamId}, ${userId}, ${role}, ${now}, ${now}
+      where not exists (
+        select 1 from team_user where team_id = ${teamId} and user_id = ${userId}
+      )
+    `)
     .returning()
     .get();
 }

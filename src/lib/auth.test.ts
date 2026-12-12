@@ -11,6 +11,8 @@ import { hash } from '@/lib/crypto';
 import { parseSecureToken, parseToken } from '@/lib/jwt';
 import { getApiTokenByHash, touchApiTokenLastUsed } from '@/queries/drizzle/apiToken';
 import { getBoard, getBoardShareEntityRecords } from '@/queries/drizzle/board';
+import { getLink } from '@/queries/drizzle/link';
+import { getPixel } from '@/queries/drizzle/pixel';
 import { getShare } from '@/queries/drizzle/share';
 import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getUser } from '@/queries/drizzle/user';
@@ -30,6 +32,10 @@ vi.mock('@/queries/drizzle/board', () => ({
   getBoard: vi.fn(),
   getBoardShareEntityRecords: vi.fn(),
 }));
+
+vi.mock('@/queries/drizzle/link', () => ({ getLink: vi.fn() }));
+
+vi.mock('@/queries/drizzle/pixel', () => ({ getPixel: vi.fn() }));
 
 vi.mock('@/queries/drizzle/share', () => ({
   getShare: vi.fn(),
@@ -169,6 +175,22 @@ describe('parseShareToken', () => {
       parameters: {},
     } as any);
 
+    expect(await parseShareToken(shareRequest())).toBeNull();
+  });
+
+  test.each([
+    [ENTITY_TYPE.link, getLink],
+    [ENTITY_TYPE.pixel, getPixel],
+  ] as const)('rejects stale shares for entity type %i', async (shareType, getEntity) => {
+    vi.mocked(parseToken).mockReturnValue({ ...token, shareType } as any);
+    vi.mocked(getShare).mockResolvedValue({ shareType, entityId: token.websiteId } as any);
+    vi.mocked(getEntity)
+      .mockResolvedValueOnce({ id: token.websiteId, deletedAt: null } as any)
+      .mockResolvedValueOnce({ id: token.websiteId, deletedAt: new Date() } as any)
+      .mockResolvedValueOnce(null);
+
+    expect(await parseShareToken(shareRequest())).toMatchObject({ shareType });
+    expect(await parseShareToken(shareRequest())).toBeNull();
     expect(await parseShareToken(shareRequest())).toBeNull();
   });
 
@@ -425,6 +447,9 @@ describe('API token auth and read-only policy', () => {
     expect(isReadOnlyApiRequest(new Request('http://localhost/teams/team-1/api/me/tokens'))).toBe(
       false,
     );
+    expect(isReadOnlyApiRequest(new Request('http://localhost/teams/a%2Fb/api/me/tokens'))).toBe(
+      false,
+    );
     expect(isReadOnlyApiRequest(new Request('http://localhost/api/me/%ZZ'))).toBe(false);
   });
 
@@ -435,6 +460,9 @@ describe('API token auth and read-only policy', () => {
     process.env.API_URL = '/v1';
 
     try {
+      expect(
+        isReadOnlyApiRequest(new Request('http://localhost/analytics/teams/a%5Cb/v1/me/tokens')),
+      ).toBe(false);
       expect(isReadOnlyApiRequest(new Request('http://localhost/analytics/v1/me/tokens'))).toBe(
         false,
       );
