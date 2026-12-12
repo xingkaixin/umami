@@ -13,6 +13,8 @@ export const unitParam = z.string().refine(value => UNIT_TYPES.includes(value), 
   message: 'Invalid unit',
 });
 
+const int32Param = z.coerce.number().int().positive().max(2147483647);
+
 export const periodParam = z.enum(DATE_PERIODS);
 
 export function withPeriodDateRange<T extends z.ZodRawShape>(shape: T, required = true) {
@@ -117,7 +119,7 @@ export const filterParams = {
   utmTerm: z.string().optional(),
   segment: z.uuid().optional(),
   cohort: z.uuid().optional(),
-  eventType: z.coerce.number().int().positive().optional(),
+  eventType: int32Param.optional(),
   excludeBounce: z.string().optional(),
   match: z.enum(['all', 'any']).optional(),
 };
@@ -131,9 +133,9 @@ export const replayParams = {
 };
 
 export const pagingParams = {
-  page: z.coerce.number().int().positive().optional(),
-  pageSize: z.coerce.number().int().positive().optional(),
-  maxResults: z.coerce.number().int().positive().optional(),
+  page: int32Param.optional(),
+  pageSize: int32Param.optional(),
+  maxResults: int32Param.optional(),
 };
 
 export const sortingParams = {
@@ -270,7 +272,7 @@ export const journeyReportSchema = z.object({
     steps: z.coerce.number().min(2).max(7),
     startStep: z.string().optional(),
     endStep: z.string().optional(),
-    eventType: z.coerce.number().int().positive().optional(),
+    eventType: int32Param.optional(),
   }),
 });
 

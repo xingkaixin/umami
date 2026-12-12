@@ -8,20 +8,26 @@ export interface KeyValueData {
   dataType: DynamicDataType;
 }
 
+const MAX_DATA_KEYS = 50;
+
 export function flattenJSON(eventData: Record<string, any>): KeyValueData[] {
-  function flatten(obj: Record<string, any>, parentKey: string): KeyValueData[] {
-    return Object.entries(obj).flatMap(([key, value]) => {
+  const rows: KeyValueData[] = [];
+
+  function flatten(obj: Record<string, any>, parentKey: string) {
+    for (const [key, value] of Object.entries(obj)) {
+      if (rows.length === MAX_DATA_KEYS) break;
       const fullKey = parentKey ? `${parentKey}.${key}` : key;
 
-      if (value && typeof value === 'object' && !Array.isArray(value) && !isValidDateValue(value)) {
-        return flatten(value, fullKey);
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        flatten(value, fullKey);
+      } else {
+        rows.push(createKeyValue(fullKey, value));
       }
-
-      return [createKeyValue(fullKey, value)];
-    });
+    }
   }
 
-  return flatten(eventData, '');
+  flatten(eventData, '');
+  return rows;
 }
 
 export function isValidDateValue(value: string) {

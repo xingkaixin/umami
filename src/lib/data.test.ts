@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DATA_TYPE, FIELD_LENGTH } from './constants';
-import { getStoredStringValue } from './data';
+import { flattenJSON, getStoredStringValue } from './data';
 
 describe('getStoredStringValue', () => {
   test('truncates oversized string values to the storage limit', () => {
@@ -14,4 +14,11 @@ describe('getStoredStringValue', () => {
 
     expect(getStoredStringValue(oversizedArray, DATA_TYPE.array)).toBeNull();
   });
+});
+
+test('keeps the first 50 flattened properties across nested objects', () => {
+  const nested = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`key${i}`, i]));
+  const rows = flattenJSON({ first: 1, nested, last: 2 });
+  expect(rows).toHaveLength(50);
+  expect(rows.at(-1).key).toBe('nested.key48');
 });
