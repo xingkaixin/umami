@@ -259,8 +259,10 @@ it('only lists team access codes for members who can edit the team', async () =>
   await getDatabase()
     .insert(teamUser)
     .values({ id: crypto.randomUUID(), teamId, userId: viewerId, role: 'team-view-only' });
-  expect((await getUserTeams(ownerId)).data[0].accessCode).toBe('team_secret');
-  expect((await getUserTeams(viewerId)).data[0]).not.toHaveProperty('accessCode');
+  expect((await getUserTeams(ownerId, 'user')).data[0].accessCode).toBe('team_secret');
+  expect((await getUserTeams(ownerId, 'admin')).data[0].accessCode).toBe('team_secret');
+  expect((await getUserTeams(ownerId, 'view-only')).data[0]).not.toHaveProperty('accessCode');
+  expect((await getUserTeams(viewerId, 'user')).data[0]).not.toHaveProperty('accessCode');
 });
 
 test('keeps the current login after a password change and rejects the previous token', async () => {

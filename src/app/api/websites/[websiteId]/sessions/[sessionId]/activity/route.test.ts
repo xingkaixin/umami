@@ -114,3 +114,15 @@ test('keeps activity scoped to the raw session when multiple identities are link
   expect(getLinkedSessionIdsMock).not.toHaveBeenCalled();
   expect(getSessionActivityMock).toHaveBeenCalledWith('website-1', ['session-1'], filters);
 });
+
+test('keeps distinctId for shares with filters turned off', async () => {
+  parseRequestMock.mockResolvedValue({ error: () => new Response(null, { status: 400 }) });
+
+  await GET(new Request('http://localhost'), {
+    params: Promise.resolve({ websiteId: 'website-1', sessionId: 'session-1' }),
+  });
+
+  expect(parseRequestMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+    keepParams: ['distinctId'],
+  });
+});
