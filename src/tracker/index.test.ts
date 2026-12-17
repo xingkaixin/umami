@@ -20,6 +20,7 @@ function trackEventListeners(target: EventTarget) {
 
 async function mountTracker(options?: {
   beforeSendName?: string;
+  performance?: boolean;
   fetchImpl?: (...args: any[]) => any;
 }) {
   const script = document.createElement('script');
@@ -27,6 +28,9 @@ async function mountTracker(options?: {
   script.dataset.websiteId = 'website-1';
   if (options?.beforeSendName) {
     script.dataset.beforeSend = options.beforeSendName;
+  }
+  if (options?.performance) {
+    script.dataset.performance = 'true';
   }
 
   Object.defineProperties(document, {
@@ -252,5 +256,91 @@ describe('tracker popstate navigation', () => {
       { url: 'http://localhost:3000/catalog/', referrer: '', title: 'Catalog' },
       { url: 'http://localhost:3000/catalog/pricing/', referrer: '/catalog/', title: 'Pricing' },
     ]);
+  });
+});
+
+describe('tracker CLS performance', () => {
+  function setupPerformanceEnv({
+    supportedEntryTypes,
+    paintEntries = [],
+    pendingShifts = [],
+  }: {
+    supportedEntryTypes: string[];
+    paintEntries?: Array<Record<string, any>>;
+    pendingShifts?: Array<Record<string, any>>;
+  }) {
+    class MockPerformanceObserver {
+      static supportedEntryTypes = supportedEntryTypes;
+      type = '';
+      observe(init: { type?: string }) {
+        this.type = init.type ?? '';
+      }
+      takeRecords() {
+        return this.type === 'layout-shift' ? pendingShifts : [];
+      }
+    }
+    vi.stubGlobal('PerformanceObserver', MockPerformanceObserver);
+    vi.spyOn(window.performance, 'getEntriesByType').mockImplementation((type: string) =>
+      type === 'paint' ? (paintEntries as any) : [],
+    );
+  }
+
+  function flushVisibility() {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  function performancePayloads(fetchMock: ReturnType<typeof vi.fn>) {
+    return fetchMock.mock.calls
+      .map(([, init]) => JSON.parse(init.body))
+      .filter(req => req.type === 'performance')
+      .map(req => req.payload);
+  }
+
+  test('reports cls 0 for a stable painted page when layout-shift is supported', async () => {
+    vi.useFakeTimers();
+    setupPerformanceEnv({
+      supportedEntryTypes: ['layout-shift'],
+      paintEntries: [{ name: 'first-contentful-paint', startTime: 50 }],
+    });
+    const { fetchMock } = await mountTracker({ performance: true });
+
+    flushVisibility();
+
+    expect(performancePayloads(fetchMock)).toMatchObject([{ cls: 0 }]);
+  });
+
+  test('skips cls when layout-shift is unsupported or page was never painted', async () => {
+    vi.useFakeTimers();
+    setupPerformanceEnv({
+      supportedEntryTypes: [],
+      paintEntries: [{ name: 'first-contentful-paint', startTime: 50 }],
+    });
+    const { fetchMock: safariFetch } = await mountTracker({ performance: true });
+    flushVisibility();
+    expect(performancePayloads(safariFetch)[0]).not.toHaveProperty('cls');
+
+    vi.resetModules();
+    vi.restoreAllMocks();
+    trackEventListeners(window);
+    trackEventListeners(document);
+    setupPerformanceEnv({ supportedEntryTypes: ['layout-shift'], paintEntries: [] });
+    const { fetchMock: backgroundFetch } = await mountTracker({ performance: true });
+    flushVisibility();
+    expect(performancePayloads(backgroundFetch)[0]).not.toHaveProperty('cls');
+  });
+
+  test('counts pending layout shifts from takeRecords before sending', async () => {
+    vi.useFakeTimers();
+    setupPerformanceEnv({
+      supportedEntryTypes: ['layout-shift'],
+      paintEntries: [{ name: 'first-contentful-paint', startTime: 50 }],
+      pendingShifts: [{ hadRecentInput: false, startTime: 100, duration: 0, value: 0.12 }],
+    });
+    const { fetchMock } = await mountTracker({ performance: true });
+
+    flushVisibility();
+
+    expect(performancePayloads(fetchMock)).toMatchObject([{ cls: 0.12 }]);
   });
 });

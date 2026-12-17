@@ -214,11 +214,7 @@ export function Performance({ websiteId, startDate, endDate, unit }: Performance
                       showPercentage={false}
                       formatCount={formatListCount}
                       data={data.pages
-                        ?.filter(
-                          ({ p50, p75, p95 }: any) =>
-                            Number({ p50, p75, p95 }[selectedPercentile]) > 0,
-                        )
-                        .slice(0, 20)
+                        ?.slice(0, 20)
                         .map(({ name, p50, p75, p95 }: any) => ({
                           label: name,
                           count: Number({ p50, p75, p95 }[selectedPercentile]),
@@ -233,11 +229,7 @@ export function Performance({ websiteId, startDate, endDate, unit }: Performance
                       showPercentage={false}
                       formatCount={formatListCount}
                       data={data.pageTitles
-                        ?.filter(
-                          ({ p50, p75, p95 }: any) =>
-                            Number({ p50, p75, p95 }[selectedPercentile]) > 0,
-                        )
-                        .slice(0, 20)
+                        ?.slice(0, 20)
                         .map(({ name, p50, p75, p95 }: any) => ({
                           label: name,
                           count: Number({ p50, p75, p95 }[selectedPercentile]),
@@ -261,11 +253,7 @@ export function Performance({ websiteId, startDate, endDate, unit }: Performance
                       showPercentage={false}
                       formatCount={formatListCount}
                       data={data.devices
-                        ?.filter(
-                          ({ p50, p75, p95 }: any) =>
-                            Number({ p50, p75, p95 }[selectedPercentile]) > 0,
-                        )
-                        .slice(0, 20)
+                        ?.slice(0, 20)
                         .map(({ name, p50, p75, p95 }: any) => ({
                           label: name,
                           count: Number({ p50, p75, p95 }[selectedPercentile]),
@@ -280,11 +268,7 @@ export function Performance({ websiteId, startDate, endDate, unit }: Performance
                       showPercentage={false}
                       formatCount={formatListCount}
                       data={data.browsers
-                        ?.filter(
-                          ({ p50, p75, p95 }: any) =>
-                            Number({ p50, p75, p95 }[selectedPercentile]) > 0,
-                        )
-                        .slice(0, 20)
+                        ?.slice(0, 20)
                         .map(({ name, p50, p75, p95 }: any) => ({
                           label: name,
                           count: Number({ p50, p75, p95 }[selectedPercentile]),
