@@ -393,3 +393,48 @@ test('keeps table search ANDed and segment match isolated from active match-any 
   );
   expect(segmentRows).toEqual([{ x: '/pricing', y: 1 }]);
 });
+
+test('counts distinct realtime visitors once across multiple minutes', async () => {
+  const { getRealtimeData } = await import('@/queries/sql/getRealtimeData');
+  await createSession({
+    id: sessionId,
+    websiteId,
+    browser: 'chrome',
+    country: 'US',
+    createdAt: new Date('2026-03-08T10:00:00Z'),
+  });
+  await record('2026-03-08T10:00:00Z', {}, { urlPath: '/a' });
+  await record('2026-03-08T10:01:00Z', {}, { urlPath: '/b' });
+  await record('2026-03-08T10:02:00Z', {}, { urlPath: '/c' });
+
+  const realtime = await getRealtimeData(websiteId, {
+    startDate: new Date('2026-03-08T09:35:00Z'),
+    endDate: new Date('2026-03-08T10:05:00Z'),
+    timezone: 'UTC',
+    unit: 'minute',
+  });
+
+  expect(realtime.series.visitors).toHaveLength(3);
+  expect(realtime.totals.visitors).toBe(1);
+});
+
+test('does not let one event satisfy consecutive funnel steps', async () => {
+  const { getFunnel } = await import('@/queries/sql/reports/getFunnel');
+  await record('2026-03-08T10:00:00Z', {}, { urlPath: '/products/42' });
+
+  const funnel = await getFunnel(
+    websiteId,
+    {
+      startDate,
+      endDate,
+      window: 30,
+      steps: [
+        { type: 'path', value: '/products/*' },
+        { type: 'path', value: '/products/42' },
+      ],
+    },
+    {},
+  );
+
+  expect(funnel.map(step => step.visitors)).toEqual([1, 0]);
+});

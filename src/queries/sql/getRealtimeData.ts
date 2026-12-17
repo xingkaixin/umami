@@ -17,7 +17,7 @@ export async function getRealtimeData(websiteId: string, filters: QueryFilters) 
   const [activity, pageviews, sessions] = await Promise.all([
     getRealtimeActivity(websiteId, filters),
     getPageviewStats(websiteId, filters),
-    getSessionStats(websiteId, filters),
+    getSessionStats(websiteId, filters, true),
   ]);
 
   const uniques = new Set();
@@ -58,6 +58,9 @@ export async function getRealtimeData(websiteId: string, filters: QueryFilters) 
     },
   );
 
+  const totalVisitors = sessions.find(({ x }: { x: string | null }) => !x);
+  const visitorSeries = sessions.filter(({ x }: { x: string | null }) => x);
+
   return {
     countries,
     urls,
@@ -65,11 +68,11 @@ export async function getRealtimeData(websiteId: string, filters: QueryFilters) 
     events: events.reverse(),
     series: {
       views: pageviews,
-      visitors: sessions,
+      visitors: visitorSeries,
     },
     totals: {
       views: pageviews.reduce((sum: number, { y }: { y: number }) => Number(sum) + Number(y), 0),
-      visitors: sessions.reduce((sum: number, { y }: { y: number }) => Number(sum) + Number(y), 0),
+      visitors: Number(totalVisitors?.y ?? 0),
       events: activity.filter(e => e.eventName).length,
       countries: Object.keys(countries).length,
     },

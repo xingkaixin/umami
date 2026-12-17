@@ -118,7 +118,7 @@ export async function getFunnel(
         if (levelNumber === 1) {
           pv.levelOneQuery = `
           WITH level1 AS (
-            select distinct website_event.session_id, website_event.created_at
+            select distinct website_event.session_id, website_event.event_id, website_event.created_at
             from website_event
             ${cohortQuery}
             ${joinSessionQuery}
@@ -132,10 +132,10 @@ export async function getFunnel(
         } else {
           pv.levelQuery += `
           , level${levelNumber} AS (
-            select distinct we.session_id, we.created_at
+            select distinct we.session_id, we.event_id, we.created_at
             from level${i} l
             join website_event we
-                on l.session_id = we.session_id
+                on l.session_id = we.session_id and we.event_id != l.event_id
             where we.website_id = {{websiteId}}
                 and we.created_at between l.created_at and ${getAddIntervalQuery(
                   `l.created_at `,
