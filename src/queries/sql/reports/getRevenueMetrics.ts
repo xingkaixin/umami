@@ -234,10 +234,14 @@ async function getAttributionMatch(
 ) {
   const attributionFilters = Object.fromEntries(
     Object.entries(filters).filter(
-      ([key]) => key === 'match' || ATTRIBUTION_FILTERS.includes(key.replace(/\d+$/, '')),
+      ([key]) =>
+        ['match', 'segmentKeys', 'segmentMatch'].includes(key) ||
+        ATTRIBUTION_FILTERS.includes(key.replace(/\d+$/, '')),
     ),
   );
-  const hasAttributionFilter = Object.keys(attributionFilters).some(key => key !== 'match');
+  const hasAttributionFilter = Object.keys(attributionFilters).some(key =>
+    ATTRIBUTION_FILTERS.includes(key.replace(/\d+$/, '')),
+  );
 
   if (!hasAttributionFilter) {
     return '(1 = 1)';

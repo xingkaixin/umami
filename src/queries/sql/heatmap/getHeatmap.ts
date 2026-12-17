@@ -502,6 +502,8 @@ async function getHeatmapFilterContext(
       startDate: filters.startDate,
       endDate: filters.endDate,
       match: filters.match,
+      segmentKeys: filters.segmentKeys,
+      segmentMatch: filters.segmentMatch,
       ...pathFilters,
     },
     { table: 'heatmap_event' },

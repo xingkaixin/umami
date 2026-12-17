@@ -105,13 +105,28 @@ export function filtersObjectToArray(filters: QueryFilters, options: QueryOption
   }, []);
 }
 
+export function getFreeFilterKey(filters: Record<string, any>, name: string) {
+  const baseName = name.replace(/\d+$/, '');
+  let key = baseName;
+
+  for (let i = 1; filters[key] !== undefined; i++) {
+    key = `${baseName}${i}`;
+  }
+
+  return key;
+}
+
+export function addSearchFilter(filters: QueryFilters, name: string, search: string) {
+  const key = getFreeFilterKey(filters, name);
+
+  filters[key] = `c.${search}`;
+  filters.searchKey = key;
+}
+
 export function filtersArrayToObject(filters: Filter[] | null | undefined) {
-  const nameCounts: Record<string, number> = {};
   return (filters ?? []).reduce((obj, filter: Filter) => {
     const { name, operator, value } = filter;
-    const count = nameCounts[name] ?? 0;
-    const key = count === 0 ? name : `${name}${count}`;
-    nameCounts[name] = count + 1;
+    const key = getFreeFilterKey(obj, name);
 
     obj[key] = `${operator}.${Array.isArray(value) ? value.join(',') : value}`;
 

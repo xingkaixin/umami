@@ -353,3 +353,43 @@ test('getWebsiteOverview keeps UTC semantics for date session property filters o
   expect(overview.stats.pageviews).toBe(1);
   expect(overview.metrics.path).toEqual([{ x: '/home', y: 1 }]);
 });
+
+test('keeps table search ANDed and segment match isolated from active match-any filters', async () => {
+  const { addSearchFilter } = await import('@/lib/params');
+  await createSession({
+    id: sessionId,
+    websiteId,
+    browser: 'chrome',
+    country: 'US',
+    createdAt: new Date('2026-03-08T10:00:00Z'),
+  });
+  await record('2026-03-08T10:00:00Z', {}, { urlPath: '/pricing' });
+  await record('2026-03-08T10:01:00Z', {}, { urlPath: '/blog/post' });
+
+  const filters: Record<string, any> = {
+    startDate,
+    endDate,
+    match: 'any',
+    path: 'eq./pricing',
+    country: 'eq.US',
+  };
+  addSearchFilter(filters, 'path', 'blog');
+  const rows = await getPageviewMetrics(websiteId, { type: 'path', limit: 10 }, filters);
+  expect(rows).toEqual([{ x: '/blog/post', y: 1 }]);
+
+  const segmentRows = await getPageviewMetrics(
+    websiteId,
+    { type: 'path', limit: 10 },
+    {
+      startDate,
+      endDate,
+      match: 'any',
+      browser: 'eq.chrome',
+      country: 'eq.CA',
+      path: 'eq./pricing',
+      segmentKeys: ['path'],
+      segmentMatch: 'all',
+    } as any,
+  );
+  expect(segmentRows).toEqual([{ x: '/pricing', y: 1 }]);
+});

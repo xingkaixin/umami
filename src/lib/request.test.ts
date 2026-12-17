@@ -95,6 +95,32 @@ test('ignores saved segment filters that are not filter columns', async () => {
   expect(filters.browser).toBe('eq.firefox');
 });
 
+test('keeps active filters and match when combining with a saved segment on the same field', async () => {
+  vi.mocked(getWebsiteSegment).mockResolvedValue({
+    parameters: {
+      filters: [{ name: 'browser', operator: 'eq', value: 'firefox' }],
+      match: 'any',
+    },
+  } as any);
+
+  const filters = await getQueryFilters(
+    {
+      startAt: String(+new Date('2026-09-01T00:00:00.000Z')),
+      endAt: String(+new Date('2026-09-02T00:00:00.000Z')),
+      browser: 'eq.chrome',
+      match: 'all',
+      segment: 'segment-1',
+    },
+    'website-1',
+  );
+
+  expect(filters.browser).toBe('eq.chrome');
+  expect((filters as any).browser1).toBe('eq.firefox');
+  expect(filters.match).toBe('all');
+  expect(filters.segmentKeys).toEqual(['browser1']);
+  expect(filters.segmentMatch).toBe('any');
+});
+
 test('leaves explicit date parameters unchanged without a period', () => {
   const params = { startAt: 100, endAt: 200, timezone: 'UTC' };
 

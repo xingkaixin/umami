@@ -12,6 +12,7 @@ import {
 import { fetchWebsite } from '@/lib/load';
 import {
   filtersArrayToObject,
+  getFreeFilterKey,
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
@@ -157,7 +158,8 @@ export async function getQueryFilters(
   const eventPropertyFilters = parseUniversalEventPropertyFilters(params);
   const sessionPropertyFilters = parseSessionPropertyFilters(params);
 
-  let match = params?.match;
+  const segmentKeys: string[] = [];
+  let segmentMatch: QueryFilters['segmentMatch'];
 
   if (websiteId) {
     await setWebsiteDate(websiteId, dateRange);
@@ -165,15 +167,19 @@ export async function getQueryFilters(
     if (params.segment) {
       const segmentParams = (await getWebsiteSegment(websiteId, params.segment))
         ?.parameters as Record<string, any>;
+      const segmentFilters = getRequestFilters(filtersArrayToObject(segmentParams.filters));
 
-      // Stored filter names are free-form; without this a filter named e.g. "timezone"
+      // Stored filter names are free-form; without getRequestFilters a filter named e.g. "timezone"
       // would replace the validated request value.
-      Object.assign(filters, getRequestFilters(filtersArrayToObject(segmentParams.filters)));
-      sessionPropertyFilters.push(...(segmentParams.sessionPropertyFilters ?? []));
+      for (const [name, value] of Object.entries(segmentFilters)) {
+        const key = getFreeFilterKey(filters, name);
 
-      if (segmentParams.match) {
-        match = segmentParams.match;
+        filters[key] = value;
+        segmentKeys.push(key);
       }
+
+      segmentMatch = segmentParams.match;
+      sessionPropertyFilters.push(...(segmentParams.sessionPropertyFilters ?? []));
     }
 
     if (params.cohort) {
@@ -212,7 +218,9 @@ export async function getQueryFilters(
   return {
     ...dateRange,
     ...filters,
-    match,
+    match: params?.match,
+    segmentKeys,
+    segmentMatch,
     minDuration: params?.minDuration,
     eventPropertyFilters,
     sessionPropertyFilters,

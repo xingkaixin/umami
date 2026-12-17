@@ -56,6 +56,7 @@ export async function getColumnFilters(
 ) {
   const all: string[] = [];
   const alternatives: string[] = [];
+  const segmentAlternatives: string[] = [];
   const params: Record<string, unknown> = {};
   const cohort = options.isCohort;
   for (const filter of filtersObjectToArray(filters, options)) {
@@ -79,16 +80,24 @@ export async function getColumnFilters(
       table,
       scope,
     );
-    const any = cohort ? options.cohortMatch === 'any' : filters.match === 'any';
-    const required = baseName === 'eventType' || (cohort && name === options.cohortActionName);
-    (any && !required ? alternatives : all).push(`(${condition})`);
+    const segment = !cohort && filters.segmentKeys?.includes(key);
+    const match = cohort ? options.cohortMatch : segment ? filters.segmentMatch : filters.match;
+    const required =
+      baseName === 'eventType' ||
+      (!cohort && key === filters.searchKey) ||
+      (cohort && name === options.cohortActionName);
+    (match === 'any' && !required ? (segment ? segmentAlternatives : alternatives) : all).push(
+      `(${condition})`,
+    );
     if (baseName === 'referrer') {
       all.push(
         `(website_event.referrer_domain != case when substr(website_event.hostname, 1, 4) = 'www.' then substr(website_event.hostname, 5) else website_event.hostname end or website_event.referrer_domain is null)`,
       );
     }
   }
-  if (alternatives.length) all.push(`(${alternatives.join(' or ')})`);
+  for (const group of [alternatives, segmentAlternatives]) {
+    if (group.length) all.push(`(${group.join(' or ')})`);
+  }
   return { sql: all.map(clause => `and ${clause}`).join('\n'), params };
 }
 
