@@ -1,5 +1,5 @@
 import { DATA_TYPE, FILTER_COLUMNS, OPERATORS, SESSION_COLUMNS } from '@/lib/constants';
-import { filtersObjectToArray } from '@/lib/params';
+import { filtersObjectToArray, splitFilterValues } from '@/lib/params';
 import type { Operator, PropertyFilter, QueryFilters, QueryOptions } from '@/lib/types';
 import { getLocalDayRange } from './dates';
 import { getRegexValues } from './regex';
@@ -147,7 +147,7 @@ async function propertyFilters(
       )`;
     } else {
       const values = equality.includes(operator as (typeof equality)[number])
-        ? value.split(',').filter(Boolean)
+        ? splitFilterValues(value).filter(Boolean)
         : value;
       condition = await textCondition(
         'string_value',

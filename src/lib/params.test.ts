@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { DATA_TYPE, OPERATORS } from './constants';
 import {
+  filtersArrayToObject,
   filtersObjectToArray,
+  joinFilterValues,
   parsePropertyFilters,
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
   serializePropertyFilters,
   serializeSessionPropertyFilters,
   serializeUniversalEventPropertyFilters,
+  splitFilterValues,
 } from './params';
 
 describe('session property filter params', () => {
@@ -160,5 +163,39 @@ describe('property filter params', () => {
     const params = serializePropertyFilters([filter('plan'), filter('plan'), filter('plan')]);
 
     expect(Object.keys(params)).toEqual(['pf_plan', 'pf_plan1', 'pf_plan2']);
+  });
+});
+
+describe('filter value lists', () => {
+  test.each([
+    [['Shoes, Bags & More']],
+    [['Shoes, Bags & More', 'Home']],
+    [['C:\\temp', 'ends with \\', ',', '\\,']],
+    [['']],
+  ])('keeps every value intact: %j', values => {
+    expect(splitFilterValues(joinFilterValues(values))).toEqual(values);
+  });
+
+  test('reads lists saved before commas were escaped', () => {
+    expect(splitFilterValues('chrome,firefox')).toEqual(['chrome', 'firefox']);
+    expect(splitFilterValues('C:\\temp,/home')).toEqual(['C:\\temp', '/home']);
+  });
+
+  test('keeps a value with a comma whole when converting segment filters', () => {
+    const params = filtersArrayToObject([
+      { name: 'title', operator: OPERATORS.equals, value: ['Shoes, Bags & More', 'Home'] },
+    ]);
+
+    expect(filtersObjectToArray(params)).toMatchObject([
+      { name: 'title', operator: OPERATORS.equals, value: ['Shoes, Bags & More', 'Home'] },
+    ]);
+  });
+
+  test('does not unescape text searches so regex escapes survive', () => {
+    const params = filtersArrayToObject([
+      { name: 'title', operator: OPERATORS.regex, value: 'a\\,b\\\\{1,2}' },
+    ]);
+
+    expect(filtersObjectToArray(params)).toMatchObject([{ value: 'a\\,b\\\\{1,2}' }]);
   });
 });

@@ -3,6 +3,7 @@ import { type HTMLAttributes, type ReactNode, useState } from 'react';
 import Link from '@/components/common/Link';
 import { useMessages, useNavigation } from '@/components/hooks';
 import { ExternalLink } from '@/components/icons';
+import { joinFilterValues } from '@/lib/params';
 
 export interface FilterLinkProps extends HTMLAttributes<HTMLDivElement> {
   type: string;
@@ -31,7 +32,7 @@ export function FilterLink({ type, value, label, externalUrl, icon }: FilterLink
       {!value && <Text weight={active && selected ? 'bold' : undefined}>({label || t(labels.unknown)})</Text>}
       {value && (
         <Text title={label || value} truncate weight={active && selected ? 'bold' : undefined}>
-          <Link href={updateParams({ [type]: `eq.${value}` })} replace>
+          <Link href={updateParams({ [type]: `eq.${joinFilterValues([value])}` })} replace>
             {label || value}
           </Link>
         </Text>
