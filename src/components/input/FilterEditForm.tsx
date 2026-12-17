@@ -1,9 +1,10 @@
 import { Button, Column, Row, Tab, TabList, TabPanel, Tabs } from '@umami/react-zen';
 import { useState } from 'react';
-import { useFilters, useMessages, useMobile, useNavigation } from '@/components/hooks';
+import { useBoard, useFilters, useMessages, useMobile, useNavigation } from '@/components/hooks';
 import { FieldFilters } from '@/components/input/FieldFilters';
-import { PropertyFilters } from '@/components/property-data/PropertyFilters';
 import { SegmentFilters } from '@/components/input/SegmentFilters';
+import { PropertyFilters } from '@/components/property-data/PropertyFilters';
+import { getBoardEntityIds, getBoardType, isOpenBoardType } from '@/lib/boards';
 import type { EventPropertyFilter, SessionPropertyFilter } from '@/lib/types';
 
 export interface FilterEditFormProps {
@@ -35,6 +36,13 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
   const [currentMatch, setCurrentMatch] = useState<string>(match || 'all');
   const { isMobile } = useMobile();
   const isPixelLink = !websiteId || pathname.includes('/pixels') || pathname.includes('/links');
+  const board = useBoard()?.board;
+  const showSegments =
+    !isPixelLink &&
+    !(
+      isOpenBoardType(getBoardType(board)) &&
+      Object.values(getBoardEntityIds(board)).flat().length > 1
+    );
   const isEventsPath = pathname.endsWith('/events');
   const excludeEvent =
     !pathname.endsWith('/events') &&
@@ -113,7 +121,7 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
           <Tab id="fields" style={mobileTabStyle}>
             {t(labels.fields)}
           </Tab>
-          {!isPixelLink && (
+          {showSegments && (
             <>
               <Tab id="segments" style={mobileTabStyle}>
                 {t(labels.segments)}
@@ -121,6 +129,10 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
               <Tab id="cohorts" style={mobileTabStyle}>
                 {t(labels.cohorts)}
               </Tab>
+            </>
+          )}
+          {!isPixelLink && (
+            <>
               {websiteId && isEventsPath && (
                 <Tab id="event-properties" style={mobileTabStyle}>
                   {t(labels.eventProperties)}
@@ -144,7 +156,7 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
             exclude={excludedFields}
           />
         </TabPanel>
-        {!isPixelLink && websiteId && (
+        {showSegments && websiteId && (
           <TabPanel id="segments" style={panelStyle}>
             <SegmentFilters
               websiteId={websiteId}
@@ -153,7 +165,7 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
             />
           </TabPanel>
         )}
-        {!isPixelLink && websiteId && (
+        {showSegments && websiteId && (
           <TabPanel id="cohorts" style={panelStyle}>
             <SegmentFilters
               type="cohort"
