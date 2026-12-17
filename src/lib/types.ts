@@ -165,6 +165,9 @@ export interface FilterParams {
   compare?: string;
   excludeBounce?: boolean;
   match?: 'all' | 'any';
+  segmentKeys?: string[];
+  segmentMatch?: 'all' | 'any';
+  searchKey?: string;
 }
 
 export interface SortParams {

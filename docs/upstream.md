@@ -6,17 +6,46 @@ upstream synchronization marker.
 
 ## Review checkpoints
 
-Last reviewed: **2026-12-12** against fork commit `327defe28eab1c12673d53d12917984b6079cd93`.
+Last reviewed: **2026-12-17** against fork commit `349a8274cf88e2631bde18088dee8b947043f42c`.
 
 | Upstream branch | Reviewed through | Release context |
 | --- | --- | --- |
 | `master` | [`71b7be542490e6b7b342e4cf6873af592fbc1833`](https://github.com/umami-software/umami/commit/71b7be542490e6b7b342e4cf6873af592fbc1833) | v3.5.1 and the following dependency security updates |
-| `dev` | [`d583a1774123f35c1cea75d201468ffcaa8a6b6b`](https://github.com/umami-software/umami/commit/d583a1774123f35c1cea75d201468ffcaa8a6b6b) | 183 new non-merge commits since `1cf3962e2`, through 2026-12-11 PDT |
+| `dev` | [`7644cd5c13b3ff11c2ef80ac7f184e445e0baa46`](https://github.com/umami-software/umami/commit/7644cd5c13b3ff11c2ef80ac7f184e445e0baa46) | 41 new non-merge commits since `d583a1774`, through 2026-12-16 PST |
 
 These are review checkpoints, not merge bases or claims of feature parity.
 The review compared release changes and relevant source code with the fork's
 existing selective ports. Older deferred work stays in the decisions below;
 it does not need another discovery pass unless its scope or implementation changes.
+
+## 2026-12-17 review
+
+`master` was unchanged. The review excluded both previous checkpoints,
+`71b7be542490e6b7b342e4cf6873af592fbc1833` and `d583a1774123f35c1cea75d201468ffcaa8a6b6b`.
+
+### Ported
+
+| Upstream commit | Behavior | Adaptation |
+| --- | --- | --- |
+| [`68e2b620c51c15835a3151622b20126cd087c3ed`](https://github.com/umami-software/umami/commit/68e2b620c51c15835a3151622b20126cd087c3ed) | Enforce a share's disabled `Filters` setting on the server, including property filter params and `body.filters` | Strip params in `parseRequest` and keep `eventType` on `/events` and `distinctId` on session `/activity`; skipped upstream GET `/journeys` and new en-US key |
+| [`4387d913e5ce609e15bdaf284a76b4eaa59ce7d8`](https://github.com/umami-software/umami/commit/4387d913e5ce609e15bdaf284a76b4eaa59ce7d8) | Hide team `accessCode` in team lists for globally view-only callers | Pass `auth.user.role` into Drizzle `getUserTeams` and require admin or `websiteUpdate` alongside `teamUpdate` |
+| [`dce3cb71b18c3bd305caa1a5bd17ced84b98fdf9`](https://github.com/umami-software/umami/commit/dce3cb71b18c3bd305caa1a5bd17ced84b98fdf9) | Prevent saved segments, active filters and table searches from overriding each other and isolate `match` groups | Assign free numbered keys via `getFreeFilterKey`, track `segmentKeys`/`segmentMatch`/`searchKey` in `getColumnFilters`, `getHeatmap` and `getRevenueMetrics`; skipped ClickHouse `hasEventColumnFilter` |
+| [`0952ca27646fddf960175140610b8a14caaaaffe`](https://github.com/umami-software/umami/commit/0952ca27646fddf960175140610b8a14caaaaffe) | Keep multi-value filter items containing commas intact | Escape/unescape `\\` and `,` via `joinFilterValues`/`splitFilterValues` across `params.ts`, D1 property filters, filter UI components and cohort action values |
+| [`d3c596d4b21cd9f29fb7ac6d4df406ed9d782bfc`](https://github.com/umami-software/umami/commit/d3c596d4b21cd9f29fb7ac6d4df406ed9d782bfc) | Count distinct realtime visitors across the full time window instead of summing per-minute buckets | Adapted to SQLite/D1 using a single `events` CTE plus `union all` total row instead of `GROUPING SETS` |
+| [`4989ed305d09ea05b8c0ec9422cf779c97757432`](https://github.com/umami-software/umami/commit/4989ed305d09ea05b8c0ec9422cf779c97757432) | Prevent a single event from satisfying consecutive funnel steps | Carry `event_id` through D1 funnel level CTEs and require `we.event_id != l.event_id` |
+| [`c90eab993cfd441b5882c1cff65c830298c2a0bf`](https://github.com/umami-software/umami/commit/c90eab993cfd441b5882c1cff65c830298c2a0bf), [`6e2db02f00ffbcbd4c4fba5f1dab64364b0f47ee`](https://github.com/umami-software/umami/commit/6e2db02f00ffbcbd4c4fba5f1dab64364b0f47ee), [`301a4691a5cd95ca00b5b95ce05ae486fef40774`](https://github.com/umami-software/umami/commit/301a4691a5cd95ca00b5b95ce05ae486fef40774), [`3b682c36dbcfb517935ef64b8ec1091ba9034e3b`](https://github.com/umami-software/umami/commit/3b682c36dbcfb517935ef64b8ec1091ba9034e3b) (breakdown part only) | Report `cls: 0` for stable painted pages when `layout-shift` is supported, flush pending shifts via `takeRecords()`, and include 0-CLS rows in performance breakdowns | Exclude `NULL` metric rows in D1 `getPerformanceMetrics` and drop the `> 0` filters in `Performance.tsx`; deferred per-metric `count` API/card changes and MCP updates |
+| [`b78720edf9ee0f87b704150f5d4608cadf8deb97`](https://github.com/umami-software/umami/commit/b78720edf9ee0f87b704150f5d4608cadf8deb97) | Block `input[type="hidden"]` in recordings and strip query strings and fragments from recorded URLs | Applied to `src/recorder/index.js` while retaining `data-*` script config; added `src/recorder/index.test.ts` to the Vitest DOM project |
+| [`13706ad5e3ae720fa5ef6ba97d5bca481c0ef4f9`](https://github.com/umami-software/umami/commit/13706ad5e3ae720fa5ef6ba97d5bca481c0ef4f9) | Hide Segments and Cohorts tabs in the filter dialog on mixed boards with multiple entities | Applied to the fork's react-zen 0.x `FilterEditForm` |
+| [`f9b577c1d6d5a0aaabba68333f942690d2094f70`](https://github.com/umami-software/umami/commit/f9b577c1d6d5a0aaabba68333f942690d2094f70) | Respect `BASE_PATH` for layout icons and manifest assets | Prefix `layout.tsx` `<link>` hrefs with `process.env.basePath` and make manifest icon paths relative |
+| [`32d9339b095e5b1076f3f76139de3a3950c04ffa`](https://github.com/umami-software/umami/commit/32d9339b095e5b1076f3f76139de3a3950c04ffa), [`a76977b1c3acc52eef03af5c34ebcc92e5061822`](https://github.com/umami-software/umami/commit/a76977b1c3acc52eef03af5c34ebcc92e5061822), [`ba96c23081bab00687debf2f3097c0c00ff2a565`](https://github.com/umami-software/umami/commit/ba96c23081bab00687debf2f3097c0c00ff2a565) | Correct Simplified Chinese, Korean and Russian translations | Limited strictly to keys existing in the fork's `en-US.json`; kept existing fork Chinese labels (`funnel`, `journey`, `retention`, `breakdown`, `filters`) and Russian `visit-duration` |
+
+### Other decisions
+
+| Status | Changes | Decision |
+| --- | --- | --- |
+| Already covered | Funnel first-step page filters (`bd906e7f1` ClickHouse part), funnel/goal board unavailability (`d978829e6`) | D1 `getFunnel` already applies `filterQuery` only to `level1`, and `BoardFunnel`/`BoardGoal` already show unavailable on mismatched websites |
+| Deferred | AI traffic reports and automated request tracking (`8fdb36b0c`), built-in filters on funnel steps (`201cccf65` and remaining `bd906e7f1`), linked board panel badges (`7f8447b6e`), performance per-metric counts/empty cards (`3b682c36d` remainder), comparison date muted styling (`1b9c3525a`), component picker tweaks (`61ceab2db`), optional dead-code/devDependency cleanups (`2195a973b`, `321c2b7e0`, `5f4985d56`, `79fbd8cd5`, `c09ea91ff`) and Prisma/ClickHouse report tests (`81bbd9da9`) | Conservative policy for new features and non-bug refactors; revisit only when needed |
+| Not applicable | NUL stripping for Postgres (`a1de3505f`), ClickHouse website-reset sparklines (`8da17fa8b`), error-tracking fixes (`587ce259f`, `fe91da519`), user-config upload (`94292126e`), board entity switcher (`988cd4f84`), react-zen 1.x breadcrumbs/BarChart/modal removals (`acab9ecef`, `e47729cbd`, `dd0a69d30`), Netlify config (`1b6f09997`) and new-feature i18n keys (`38c5858f2`, `91ce1eb8a`) | D1 accepts NUL and deletes rows on website reset; the other features, runtimes or UI components are absent from this fork |
 
 ## 2026-12-12 review
 

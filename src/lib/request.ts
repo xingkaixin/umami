@@ -12,17 +12,19 @@ import {
 import { fetchWebsite } from '@/lib/load';
 import {
   filtersArrayToObject,
+  getFreeFilterKey,
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
 import { badRequest, forbidden, unauthorized } from '@/lib/response';
+import { allowShareFilter, excludeShareFilterParam } from '@/lib/share';
 import type { QueryFilters } from '@/lib/types';
 import { getWebsiteSegment } from '@/queries/drizzle';
 
 export async function parseRequest(
   request: Request,
   schema?: any,
-  options?: { skipAuth?: boolean; allowTwoFactorSetup?: boolean },
+  options?: { skipAuth?: boolean; allowTwoFactorSetup?: boolean; keepParams?: string[] },
 ): Promise<any> {
   const url = new URL(request.url);
   let query = Object.fromEntries(url.searchParams);
@@ -72,9 +74,22 @@ export async function parseRequest(
           message: 'Two-factor authentication setup is required',
         });
     }
+
+    if (auth?.shareToken && !allowShareFilter(auth.shareToken.parameters)) {
+      removeFilterParams(query, options?.keepParams);
+      removeFilterParams(body?.filters);
+    }
   }
 
   return { url, query, body, auth, error };
+}
+
+function removeFilterParams(params?: Record<string, any>, keepParams: string[] = []) {
+  for (const key of Object.keys(params ?? {})) {
+    if (excludeShareFilterParam(key) && !keepParams.includes(key)) {
+      delete params[key];
+    }
+  }
 }
 
 export async function getJsonBody(request: Request) {
@@ -143,7 +158,8 @@ export async function getQueryFilters(
   const eventPropertyFilters = parseUniversalEventPropertyFilters(params);
   const sessionPropertyFilters = parseSessionPropertyFilters(params);
 
-  let match = params?.match;
+  const segmentKeys: string[] = [];
+  let segmentMatch: QueryFilters['segmentMatch'];
 
   if (websiteId) {
     await setWebsiteDate(websiteId, dateRange);
@@ -151,15 +167,19 @@ export async function getQueryFilters(
     if (params.segment) {
       const segmentParams = (await getWebsiteSegment(websiteId, params.segment))
         ?.parameters as Record<string, any>;
+      const segmentFilters = getRequestFilters(filtersArrayToObject(segmentParams.filters));
 
-      // Stored filter names are free-form; without this a filter named e.g. "timezone"
+      // Stored filter names are free-form; without getRequestFilters a filter named e.g. "timezone"
       // would replace the validated request value.
-      Object.assign(filters, getRequestFilters(filtersArrayToObject(segmentParams.filters)));
-      sessionPropertyFilters.push(...(segmentParams.sessionPropertyFilters ?? []));
+      for (const [name, value] of Object.entries(segmentFilters)) {
+        const key = getFreeFilterKey(filters, name);
 
-      if (segmentParams.match) {
-        match = segmentParams.match;
+        filters[key] = value;
+        segmentKeys.push(key);
       }
+
+      segmentMatch = segmentParams.match;
+      sessionPropertyFilters.push(...(segmentParams.sessionPropertyFilters ?? []));
     }
 
     if (params.cohort) {
@@ -176,7 +196,7 @@ export async function getQueryFilters(
       cohortFilters.push({
         name: `cohort_${cohortParams.action.type}`,
         operator: OPERATORS.equals,
-        value: cohortParams.action.value,
+        value: [cohortParams.action.value],
       });
 
       Object.assign(filters, {
@@ -198,7 +218,9 @@ export async function getQueryFilters(
   return {
     ...dateRange,
     ...filters,
-    match,
+    match: params?.match,
+    segmentKeys,
+    segmentMatch,
     minDuration: params?.minDuration,
     eventPropertyFilters,
     sessionPropertyFilters,

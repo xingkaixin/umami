@@ -26,6 +26,24 @@ function resolveOperator(value?: string): Operator | undefined {
   return VALID_OPERATORS.find(operator => operator === value);
 }
 
+export function joinFilterValues(values: string[]) {
+  return values.map(value => String(value).replace(/[\\,]/g, '\\$&')).join(',');
+}
+
+export function splitFilterValues(value: string) {
+  const values = [''];
+
+  for (const token of value.match(/\\[\\,]|[\s\S]/g) ?? []) {
+    if (token === ',') {
+      values.push('');
+    } else {
+      values[values.length - 1] += token.length > 1 ? token[1] : token;
+    }
+  }
+
+  return values;
+}
+
 export function parseFilterValue(param: any) {
   if (typeof param === 'string') {
     const operatorValues = Object.values(OPERATORS).join('|');
@@ -38,7 +56,7 @@ export function parseFilterValue(param: any) {
     const resolvedValue = value ?? param;
 
     if (resolvedOperator === OPERATORS.equals || resolvedOperator === OPERATORS.notEquals) {
-      return { operator: resolvedOperator, value: resolvedValue.split(',') };
+      return { operator: resolvedOperator, value: splitFilterValues(resolvedValue) };
     }
 
     return { operator: resolvedOperator, value: resolvedValue };
@@ -105,15 +123,30 @@ export function filtersObjectToArray(filters: QueryFilters, options: QueryOption
   }, []);
 }
 
+export function getFreeFilterKey(filters: Record<string, any>, name: string) {
+  const baseName = name.replace(/\d+$/, '');
+  let key = baseName;
+
+  for (let i = 1; filters[key] !== undefined; i++) {
+    key = `${baseName}${i}`;
+  }
+
+  return key;
+}
+
+export function addSearchFilter(filters: QueryFilters, name: string, search: string) {
+  const key = getFreeFilterKey(filters, name);
+
+  filters[key] = `c.${search}`;
+  filters.searchKey = key;
+}
+
 export function filtersArrayToObject(filters: Filter[] | null | undefined) {
-  const nameCounts: Record<string, number> = {};
   return (filters ?? []).reduce((obj, filter: Filter) => {
     const { name, operator, value } = filter;
-    const count = nameCounts[name] ?? 0;
-    const key = count === 0 ? name : `${name}${count}`;
-    nameCounts[name] = count + 1;
+    const list = Array.isArray(value) && isEqualsOperator(operator);
 
-    obj[key] = `${operator}.${Array.isArray(value) ? value.join(',') : value}`;
+    obj[getFreeFilterKey(obj, name)] = `${operator}.${list ? joinFilterValues(value) : value}`;
 
     return obj;
   }, {});

@@ -74,16 +74,22 @@ export async function getTeams(filters: QueryFilters = {}, userId?: string) {
   };
 }
 
-export async function getUserTeams(userId: string, filters?: QueryFilters) {
+export async function getUserTeams(userId: string, callerRole: string, filters?: QueryFilters) {
   const result = await getTeams(filters, userId);
   const canUpdate = (role?: string) =>
     (ROLE_PERMISSIONS[role] as readonly string[] | undefined)?.includes(PERMISSIONS.teamUpdate);
+  const canEditTeams =
+    callerRole === ROLES.admin ||
+    (ROLE_PERMISSIONS[callerRole] as readonly string[] | undefined)?.includes(
+      PERMISSIONS.websiteUpdate,
+    );
 
   return {
     ...result,
     data: result.data.map(({ accessCode, ...row }) => ({
       ...row,
-      ...(canUpdate(row.members.find(member => member.userId === userId)?.role) && { accessCode }),
+      ...(canEditTeams &&
+        canUpdate(row.members.find(member => member.userId === userId)?.role) && { accessCode }),
     })),
   };
 }

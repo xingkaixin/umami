@@ -32,6 +32,7 @@ export async function getPerformanceMetrics(
   const source = `select ${column} as name, ${metric} as value from website_event
     ${cohortQuery} ${joinSessionQuery}
     where website_event.website_id = {{websiteId}} and website_event.event_type = 5
+      and website_event.${metric} is not null
       and website_event.created_at between {{startDate}} and {{endDate}} ${filterQuery}`;
   return rawQuery(
     `${rankedQuery(source, ['value'], ['name'])}
