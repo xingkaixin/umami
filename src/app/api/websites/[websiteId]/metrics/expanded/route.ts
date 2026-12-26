@@ -1,16 +1,9 @@
 import { z } from 'zod';
-import { EVENT_COLUMNS, EVENT_TYPE, SESSION_COLUMNS } from '@/lib/constants';
-import { addSearchFilter } from '@/lib/params';
+import { getMetricRows } from '@/lib/analytics';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { filterParams, searchParams, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
-import {
-  getChannelExpandedMetrics,
-  getEventExpandedMetrics,
-  getPageviewExpandedMetrics,
-  getSessionExpandedMetrics,
-} from '@/queries/sql';
 
 export async function GET(
   request: Request,
@@ -36,31 +29,7 @@ export async function GET(
     return unauthorized();
   }
 
-  const { type, limit, offset, search } = query;
   const filters = await getQueryFilters(query, websiteId);
-
-  if (search) {
-    addSearchFilter(filters, type, search);
-  }
-
-  if (SESSION_COLUMNS.includes(type)) {
-    const data = await getSessionExpandedMetrics(websiteId, { type, limit, offset }, filters);
-
-    return json(data);
-  }
-
-  if (EVENT_COLUMNS.includes(type)) {
-    if (type === 'event') {
-      filters.eventType = EVENT_TYPE.customEvent;
-      return json(await getEventExpandedMetrics(websiteId, { type, limit, offset }, filters));
-    } else {
-      return json(await getPageviewExpandedMetrics(websiteId, { type, limit, offset }, filters));
-    }
-  }
-
-  if (type === 'channel') {
-    return json(await getChannelExpandedMetrics(websiteId, filters));
-  }
-
-  return badRequest();
+  const rows = await getMetricRows(websiteId, filters, { ...query, expanded: true });
+  return rows ? json(rows) : badRequest();
 }

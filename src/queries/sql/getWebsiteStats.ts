@@ -110,7 +110,7 @@ export async function buildWebsiteStatsQuery(
 export async function getWebsiteStats(
   websiteId: string,
   filters: QueryFilters,
-): Promise<WebsiteStatsData[]> {
+): Promise<WebsiteStatsData> {
   const { sql, params } = await buildWebsiteStatsQuery(websiteId, filters);
   return rawQuery(sql, params).then(result => result?.[0]);
 }

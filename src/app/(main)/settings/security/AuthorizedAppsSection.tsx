@@ -50,7 +50,14 @@ export function AuthorizedAppsSection() {
         </Text>
       )}
       {data?.data.map(app => (
-        <Row key={app.id} alignItems="center" justifyContent="space-between" gap="3" wrap="wrap">
+        <Row
+          data-test="authorized-app"
+          key={app.id}
+          alignItems="center"
+          justifyContent="space-between"
+          gap="3"
+          wrap="wrap"
+        >
           <Column gap="1" style={{ overflowWrap: 'anywhere' }}>
             <Row alignItems="center" gap="2" wrap="wrap">
               <Text weight="bold">{app.name}</Text>

@@ -1,9 +1,23 @@
 import { startOfMinute, subMinutes } from 'date-fns';
-import { REALTIME_RANGE } from '@/lib/constants';
+import { EVENT_COLUMNS, EVENT_TYPE, REALTIME_RANGE, SESSION_COLUMNS } from '@/lib/constants';
+import { getCompareDate } from '@/lib/date';
+import { addSearchFilter } from '@/lib/params';
 import { getQueryFilters } from '@/lib/request';
 import type { QueryFilters } from '@/lib/types';
 import { getAllUserWebsitesIncludingTeamAccess, getUserWebsites } from '@/queries/drizzle/website';
-import { getRealtimeData, getWebsiteEvents } from '@/queries/sql';
+import {
+  getChannelExpandedMetrics,
+  getChannelMetrics,
+  getEventExpandedMetrics,
+  getEventMetrics,
+  getPageviewExpandedMetrics,
+  getPageviewMetrics,
+  getRealtimeData,
+  getSessionExpandedMetrics,
+  getSessionMetrics,
+  getWebsiteEvents,
+  getWebsiteStats,
+} from '@/queries/sql';
 
 export async function getAnalyticsWebsites(
   userId: string,
@@ -53,4 +67,68 @@ export async function getRealtime(websiteId: string, query: Record<string, unkno
 export async function getAnalyticsRealtime(websiteId: string, query: Record<string, unknown>) {
   const { countries, referrers, urls, totals, timestamp } = await getRealtime(websiteId, query);
   return { countries, referrers, urls, totals, timestamp };
+}
+
+export async function getStatsWithComparison(
+  websiteId: string,
+  filters: QueryFilters,
+  compareTimezone = filters.timezone,
+) {
+  const { startDate, endDate } = getCompareDate(
+    filters.compare ?? 'prev',
+    filters.startDate,
+    filters.endDate,
+    new Date(),
+    compareTimezone,
+  );
+
+  const [data, comparison] = await Promise.all([
+    getWebsiteStats(websiteId, filters),
+    getWebsiteStats(websiteId, {
+      ...filters,
+      startDate,
+      endDate,
+    }),
+  ]);
+
+  return { ...data, comparison };
+}
+
+export async function getMetricRows(
+  websiteId: string,
+  filters: QueryFilters,
+  {
+    type,
+    limit,
+    offset,
+    search,
+    expanded,
+  }: {
+    type: string;
+    limit?: number;
+    offset?: number;
+    search?: string;
+    expanded?: boolean;
+  },
+) {
+  if (search) addSearchFilter(filters, type, search);
+
+  const params = { type, limit, offset };
+  if (SESSION_COLUMNS.includes(type)) {
+    const query = expanded ? getSessionExpandedMetrics : getSessionMetrics;
+    return query(websiteId, params, filters);
+  }
+  if (type === 'event') {
+    const query = expanded ? getEventExpandedMetrics : getEventMetrics;
+    return query(websiteId, params, { ...filters, eventType: EVENT_TYPE.customEvent });
+  }
+  if (EVENT_COLUMNS.includes(type)) {
+    const query = expanded ? getPageviewExpandedMetrics : getPageviewMetrics;
+    return query(websiteId, params, filters);
+  }
+  if (type === 'channel') {
+    const query = expanded ? getChannelExpandedMetrics : getChannelMetrics;
+    return query(websiteId, filters);
+  }
+  return null;
 }

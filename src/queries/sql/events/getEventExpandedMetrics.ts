@@ -6,8 +6,8 @@ import type { QueryFilters } from '@/lib/types';
 
 export interface EventExpandedMetricParameters {
   type: string;
-  limit?: string;
-  offset?: string;
+  limit?: number | string;
+  offset?: number | string;
 }
 
 export interface EventExpandedMetricData {

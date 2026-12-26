@@ -1,9 +1,8 @@
-import { getCompareDate } from '@/lib/date';
+import { getStatsWithComparison } from '@/lib/analytics';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, timezoneParam, withDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
-import { getWebsiteStats } from '@/queries/sql';
 
 export async function GET(
   request: Request,
@@ -28,22 +27,5 @@ export async function GET(
 
   const filters = await getQueryFilters(query, websiteId);
 
-  const { startDate, endDate } = getCompareDate(
-    filters.compare ?? 'prev',
-    filters.startDate,
-    filters.endDate,
-    new Date(),
-    query.compareTimezone ?? filters.timezone,
-  );
-
-  const [data, comparison] = await Promise.all([
-    getWebsiteStats(websiteId, filters),
-    getWebsiteStats(websiteId, {
-      ...filters,
-      startDate,
-      endDate,
-    }),
-  ]);
-
-  return json({ ...data, comparison });
+  return json(await getStatsWithComparison(websiteId, filters, query.compareTimezone));
 }
