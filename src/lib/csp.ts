@@ -9,7 +9,7 @@ function getUrlOrigin(url: string) {
 // Builds the Content-Security-Policy. Reads the environment when called, so it
 // can run at build time (next.config.ts) or per request in the Docker proxy,
 // where ALLOWED_FRAME_URLS and API_URL then apply without rebuilding the image.
-export function getContentSecurityPolicy() {
+export function getContentSecurityPolicy(allowFraming = true) {
   const apiUrlOrigin = getUrlOrigin(process.env.API_URL || '');
   const connectSrc = ["'self'", 'https:', apiUrlOrigin].filter(Boolean).join(' ');
   const frameAncestors = ["'self'", process.env.ALLOWED_FRAME_URLS || ''].filter(Boolean).join(' ');
@@ -21,7 +21,7 @@ export function getContentSecurityPolicy() {
     `style-src 'self' 'unsafe-inline'`,
     `connect-src ${connectSrc}`,
     `frame-src 'self' http: https:`,
-    `frame-ancestors ${frameAncestors}`,
+    `frame-ancestors ${allowFraming ? frameAncestors : "'none'"}`,
   ];
 
   return `${directives.join('; ')};`;

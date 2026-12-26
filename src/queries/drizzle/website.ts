@@ -37,6 +37,16 @@ export async function getWebsite(id: string) {
   );
 }
 
+function websiteAccess(userId: string) {
+  return or(
+    eq(website.userId, userId),
+    sql`${website.teamId} in (
+      select team.team_id from team inner join team_user on team_user.team_id = team.team_id
+      where team.deleted_at is null and team_user.user_id = ${userId}
+    )`,
+  );
+}
+
 export async function getAccessibleWebsiteIds(userId: string, ids: string[]) {
   const rows = await getDatabase()
     .select({ id: website.id })
@@ -45,13 +55,7 @@ export async function getAccessibleWebsiteIds(userId: string, ids: string[]) {
       and(
         sql`${website.id} in (select value from json_each(${JSON.stringify(ids)}))`,
         isNull(website.deletedAt),
-        or(
-          eq(website.userId, userId),
-          sql`exists (
-      select 1 from team_user where team_user.team_id = ${website.teamId}
-        and team_user.user_id = ${userId}
-    )`,
-        ),
+        websiteAccess(userId),
       ),
     );
   return rows.map(row => row.id);
@@ -77,15 +81,7 @@ export async function getWebsites(
     isNull(website.deletedAt),
     options.userId ? eq(website.userId, options.userId) : undefined,
     options.teamId ? eq(website.teamId, options.teamId) : undefined,
-    options.accessUserId
-      ? or(
-          eq(website.userId, options.accessUserId),
-          sql`${website.teamId} in (
-      select team.team_id from team inner join team_user on team_user.team_id = team.team_id
-      where team.deleted_at is null and team_user.user_id = ${options.accessUserId}
-    )`,
-        )
-      : undefined,
+    options.accessUserId ? websiteAccess(options.accessUserId) : undefined,
     sorting.search
       ? or(contains(website.name, sorting.search), contains(website.domain, sorting.search))
       : undefined,

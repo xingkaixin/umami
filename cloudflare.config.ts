@@ -5,8 +5,8 @@ export default defineConfig({
   worker: {
     name: 'umami',
     compatibilityDate: '2026-08-28',
-    compatibilityFlags: ['nodejs_compat'],
-    entrypoint: 'vinext/server/fetch-handler',
+    compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
+    entrypoint: './src/worker.ts',
     workersDev: false,
     previewUrls: false,
     observability: {
@@ -19,6 +19,7 @@ export default defineConfig({
     env: {
       APP_SECRET: bindings.secret(),
       TWO_FACTOR_ENCRYPTION_KEY: bindings.secret(),
+      OAUTH_KV: bindings.kv(),
       DB: bindings.d1({
         name: 'umami',
         id: 'dee22116-3720-47a1-9042-185750498e79',

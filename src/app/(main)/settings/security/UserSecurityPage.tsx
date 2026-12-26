@@ -10,6 +10,7 @@ import { useMessages, useTwoFactorStatusQuery } from '@/components/hooks';
 import { TwoFactorDisableModal } from '@/components/modals/TwoFactorDisableModal';
 import { TwoFactorSetupModal } from '@/components/modals/TwoFactorSetupModal';
 import { ApiTokensSection } from './ApiTokensSection';
+import { AuthorizedAppsSection } from './AuthorizedAppsSection';
 
 export function UserSecurityPage() {
   const { t, labels, messages } = useMessages();
@@ -109,6 +110,7 @@ export function UserSecurityPage() {
             )}
           </Column>
         </Panel>
+        <AuthorizedAppsSection />
         <ApiTokensSection />
       </Column>
 

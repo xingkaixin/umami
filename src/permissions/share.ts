@@ -1,5 +1,6 @@
 import { ENTITY_TYPE } from '@/lib/constants';
 import type { Auth } from '@/lib/types';
+import { getAccessibleWebsiteIds } from '@/queries/drizzle/website';
 import { canViewWebsite } from './website';
 
 export type ShareSection =
@@ -46,6 +47,9 @@ function isBoardShare(auth: Auth | null | undefined) {
 // canViewWebsite also accepts the share token, which would let any signed-in user
 // lift a share's limits by sending its token with their own session.
 async function canUserViewWebsite(auth: Auth | null | undefined, websiteId: string) {
+  if (auth?.oauth) {
+    return (await getAccessibleWebsiteIds(auth.user.id, [websiteId])).length > 0;
+  }
   return !!auth?.user && canViewWebsite({ user: auth.user }, websiteId);
 }
 

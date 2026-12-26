@@ -24,7 +24,12 @@ import { getWebsiteSegment } from '@/queries/drizzle';
 export async function parseRequest(
   request: Request,
   schema?: any,
-  options?: { skipAuth?: boolean; allowTwoFactorSetup?: boolean; keepParams?: string[] },
+  options?: {
+    skipAuth?: boolean;
+    allowOAuth?: boolean;
+    allowTwoFactorSetup?: boolean;
+    keepParams?: string[];
+  },
 ): Promise<any> {
   const url = new URL(request.url);
   let query = Object.fromEntries(url.searchParams);
@@ -57,7 +62,7 @@ export async function parseRequest(
   }
 
   if (!options?.skipAuth && !error) {
-    auth = await checkAuth(request);
+    auth = await checkAuth(request, options?.allowOAuth);
 
     if (!auth) {
       error = () => unauthorized();

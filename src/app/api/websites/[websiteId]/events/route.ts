@@ -1,3 +1,4 @@
+import { getAnalyticsEvents } from '@/lib/analytics';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, pagingParams, searchParams, withDateRange } from '@/lib/schema';
@@ -15,6 +16,7 @@ export async function GET(
   });
 
   const { auth, query, error } = await parseRequest(request, schema, {
+    allowOAuth: true,
     keepParams: ['eventType'],
   });
 
@@ -30,7 +32,6 @@ export async function GET(
 
   const filters = await getQueryFilters(query, websiteId);
 
-  const data = await getWebsiteEvents(websiteId, filters);
-
-  return json(data);
+  const getEvents = auth.oauth ? getAnalyticsEvents : getWebsiteEvents;
+  return json(await getEvents(websiteId, filters));
 }

@@ -16,7 +16,7 @@ import { Logo } from '@/components/svg';
 import { setClientAuthToken } from '@/lib/client';
 import { setUser } from '@/store/app';
 
-export function LoginForm() {
+export function LoginForm({ onTwoFactor }: { onTwoFactor?: (token: string) => void }) {
   const { t, labels, getErrorMessage } = useMessages();
   const router = useRouter();
   const { mutateAsync, error } = useUpdateQuery('/auth/login');
@@ -25,13 +25,13 @@ export function LoginForm() {
     await mutateAsync(data, {
       onSuccess: async (response: any) => {
         if (response.requiresTwoFactor) {
+          if (onTwoFactor) return onTwoFactor(response.partialToken);
           sessionStorage.setItem('umami.partial-token', response.partialToken);
           router.push('/login/two-factor');
           return;
         }
         setClientAuthToken(response.token);
         setUser(response.user);
-        router.push('/');
       },
     });
   };

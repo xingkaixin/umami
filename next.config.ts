@@ -90,6 +90,15 @@ const headers = [
     source: '/:path*',
     headers: defaultHeaders,
   },
+  {
+    source: '/oauth/authorize',
+    headers: [
+      { key: 'Content-Security-Policy', value: getContentSecurityPolicy(false) },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Cache-Control', value: 'no-store' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+    ],
+  },
 ];
 
 if (isProd) {

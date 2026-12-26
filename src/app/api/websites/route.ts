@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getAnalyticsWebsites } from '@/lib/analytics';
 import { DOMAIN_REGEX, ENTITY_TYPE } from '@/lib/constants';
 import { uuid } from '@/lib/crypto';
 import { isEntityIdInUse } from '@/lib/entity';
@@ -6,12 +7,7 @@ import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
-import {
-  createShare,
-  createWebsite,
-  getTeamWebsiteCount,
-  getWebsiteCount,
-} from '@/queries/drizzle';
+import { createShare, createWebsite } from '@/queries/drizzle';
 import { getAllUserWebsitesIncludingTeamAccess, getUserWebsites } from '@/queries/drizzle/website';
 
 export async function GET(request: Request) {
@@ -22,7 +18,7 @@ export async function GET(request: Request) {
     includeTeams: z.string().optional(),
   });
 
-  const { auth, query, error } = await parseRequest(request, schema);
+  const { auth, query, error } = await parseRequest(request, schema, { allowOAuth: true });
 
   if (error) {
     return error();
@@ -31,6 +27,8 @@ export async function GET(request: Request) {
   const userId = auth.user.id;
 
   const filters = await getQueryFilters(query);
+
+  if (auth.oauth) return json(await getAnalyticsWebsites(userId, !!query.includeTeams, filters));
 
   if (query.includeTeams) {
     return json(await getAllUserWebsitesIncludingTeamAccess(userId, filters));

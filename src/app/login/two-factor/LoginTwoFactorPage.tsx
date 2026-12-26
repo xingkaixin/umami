@@ -20,11 +20,11 @@ import { Logo } from '@/components/svg';
 import { setClientAuthToken } from '@/lib/client';
 import { setUser } from '@/store/app';
 
-export function LoginTwoFactorPage() {
+export function LoginTwoFactorPage({ partialToken }: { partialToken?: string }) {
   const { t, labels, messages, getErrorMessage } = useMessages();
   const router = useRouter();
   const { mutateAsync, isPending } = useTwoFactorVerifyMutation();
-  const partialTokenRef = useRef<string | null>(null);
+  const partialTokenRef = useRef<string | null>(partialToken ?? null);
   const [useBackup, setUseBackup] = useState(false);
   const [otpValue, setOtpValue] = useState('');
   const [lockUntil, setLockUntil] = useState<Date | null>(null);
@@ -32,6 +32,7 @@ export function LoginTwoFactorPage() {
 
   // Redirect to the login page when no token
   useEffect(() => {
+    if (partialTokenRef.current) return;
     const token = sessionStorage.getItem('umami.partial-token');
     if (!token) {
       router.replace('/login');
@@ -65,7 +66,6 @@ export function LoginTwoFactorPage() {
       const data = await mutateAsync({ partialToken, token, backupCode });
       setClientAuthToken(data.token);
       setUser(data.user);
-      router.push('/');
     } catch (err: any) {
       if (err.lockedUntil) {
         setLockUntil(new Date(err.lockedUntil));

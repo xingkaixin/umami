@@ -1,11 +1,9 @@
-import { startOfMinute, subMinutes } from 'date-fns';
 import { z } from 'zod';
-import { REALTIME_RANGE } from '@/lib/constants';
-import { getQueryFilters, parseRequest } from '@/lib/request';
+import { getAnalyticsRealtime, getRealtime } from '@/lib/analytics';
+import { parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
 import { filterParams, timezoneParam, unitParam } from '@/lib/schema';
 import { canViewWebsiteSection, canViewWebsiteSectionRows } from '@/permissions';
-import { getRealtimeData } from '@/queries/sql';
 
 export async function GET(
   request: Request,
@@ -17,7 +15,7 @@ export async function GET(
     ...filterParams,
   });
 
-  const { auth, query, error } = await parseRequest(request, schema);
+  const { auth, query, error } = await parseRequest(request, schema, { allowOAuth: true });
 
   if (error) {
     return error();
@@ -31,16 +29,8 @@ export async function GET(
     return unauthorized();
   }
 
-  const filters = await getQueryFilters(
-    {
-      ...query,
-      startAt: subMinutes(startOfMinute(new Date()), REALTIME_RANGE).getTime(),
-      endAt: Date.now(),
-    },
-    websiteId,
-  );
+  if (auth.oauth) return json(await getAnalyticsRealtime(websiteId, query));
 
-  const data = await getRealtimeData(websiteId, filters);
-
+  const data = await getRealtime(websiteId, query);
   return json(canViewRows ? data : { ...data, events: [] });
 }

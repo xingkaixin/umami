@@ -68,8 +68,15 @@ async function checkApiToken(token: string) {
   };
 }
 
-export async function checkAuth(request: Request) {
+export async function checkAuth(request: Request, allowOAuth = false) {
   const token = getBearerToken(request);
+
+  // The provider's opaque tokens contain colons, unlike our base64 browser sessions.
+  if (token?.includes(':')) {
+    if (!allowOAuth || !/^Bearer /i.test(request.headers.get('authorization'))) return null;
+    const { checkOAuthAccess } = await import('@/lib/oauth');
+    return checkOAuthAccess(request, token);
+  }
 
   if (isApiToken(token)) {
     return checkApiToken(token);
