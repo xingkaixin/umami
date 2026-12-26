@@ -27,12 +27,25 @@ repository, not upstream. Upstream changes must be reviewed and ported explicitl
 The upstream Umami documentation still describes the original deployment; use the
 [Cloudflare deployment guide](docs/cloudflare.md) for this fork.
 
+### Read-only MCP and CLI access
+
+Add `https://<your-umami-host>/mcp` as a Streamable HTTP server in an OAuth-capable
+MCP client. Sign in to Umami and approve the connection. The server provides
+`websites`, `summary`, `stats`, `trend`, `metrics`, `active`, `realtime` and `events`.
+Clients that support [Skills over MCP](https://modelcontextprotocol.org/extensions/skills/overview)
+can load the bundled Umami skill directly. Other clients receive server instructions
+and tool descriptions. Neither path requires installing the CLI.
+
+The Go CLI still accepts personal API tokens. To opt into browser sign-in, run
+`umami auth login --url https://<your-umami-host> --oauth`. See the
+[access guide](docs/cloudflare.md#connecting-mcp-and-the-cli) for setup and revocation.
+
 ### Local development
 
 Requires Node.js 24 and pnpm 11.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 cp .dev.vars.example .dev.vars
 # Replace both secret placeholders with separate values from openssl rand -hex 32.
 pnpm db:migrate:local

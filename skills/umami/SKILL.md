@@ -13,7 +13,7 @@ description: >-
 
 # Using the `umami` CLI
 
-`umami` is a read-only Go CLI for querying a self-hosted Umami instance with a personal read-only API token (`umk_...`). Human-readable tables or `--json` payloads are written to `stdout`; errors are written to `stderr`.
+`umami` is a read-only Go CLI for querying a self-hosted Umami instance with a personal read-only API token (`umk_...`) or browser OAuth. It writes tables or `--json` payloads to `stdout` and errors to `stderr`.
 
 ## Agent Operating Rules
 
@@ -92,5 +92,7 @@ umami events <site> --range 7d --limit 50 --search /posts/ --json
 
 Only suggest these steps if `umami auth status --json` reports `configured: false` or unauthorized:
 
-1. Create a read-only API token in Umami under **Settings → Security → API tokens**.
-2. Save it locally: `umami auth login --url <umami-url> --token <token>` (or export `UMAMI_URL` and `UMAMI_TOKEN`).
+- Keep the current authentication method unless the user wants to change it.
+- For a personal token, create one under **Settings → Security → API tokens**. Supply it through stdin to `umami auth login --url <umami-url>` or use `UMAMI_URL` and `UMAMI_TOKEN`.
+- For browser authorization, use `umami auth login --url <umami-url> --oauth`. OAuth credentials are stored in the system keyring. Revoke the connection under **Settings → Security → Authorized apps**.
+- When the Umami MCP server is already connected, use its read-only tools directly without setting up the CLI.

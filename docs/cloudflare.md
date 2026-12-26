@@ -7,6 +7,11 @@ Workers Assets. Drizzle accesses the `DB` D1 binding directly; there is no conne
 pool or database URL. CRUD operations use the Drizzle schema, and analytical queries
 use bound SQLite SQL. Multi-statement writes that must succeed together use D1 batch.
 
+The same Worker serves MCP and OAuth. The dedicated `OAUTH_KV` binding stores
+OAuth registrations, pending consent, grants and token records. Local development
+uses the simulated namespace. Existing logins, 2FA and personal API tokens
+continue to use the existing authentication system and D1 schema.
+
 The framework and Cloudflare adapter are pinned to vinext 1.3.0. Deployment uses
 the global mise-managed `cf` CLI and Cloudflare Vite plugin v2 beta.
 `cloudflare.config.ts` is the shared configuration. `@cloudflare/config/public`
@@ -107,14 +112,78 @@ cf deploy --prebuilt --secrets-file /absolute/path/worker-secrets.json
 
 `deploy:check` validates the existing `.cloudflare/output` build without deploying
 it. `deploy` builds the app and deploys the result with `cf deploy --prebuilt`.
-Remote deployment still needs valid Cloudflare authorization and a real database ID. This repository does not
-create remote resources automatically. The first deployment above uploads code
-and secrets together; subsequent `pnpm deploy` runs preserve existing secrets.
+Remote deployment needs valid Cloudflare authorization and a real database ID.
+On the first deployment with OAuth, `cf deploy` can [provision the KV namespace](https://developers.cloudflare.com/kv/concepts/kv-namespaces/)
+for `OAUTH_KV: bindings.kv()`. The deployer needs permission to create it.
+To use a dedicated existing namespace, set `bindings.kv({ id: '<namespace-id>' })`
+before building. Keep that namespace across deployments to preserve authorizations.
+No D1 migration or additional secret is needed for OAuth.
+The first deployment above uploads code and secrets together. Subsequent
+`pnpm deploy` runs preserve existing secrets.
 Keep the Custom Domain in `cloudflare.config.ts` so future builds retain the binding.
 
 After deployment, sign in, create a website, install its tracker, and verify a
 pageview and a custom event in the dashboard. Set up 2FA before exposing an
 administrator account widely.
+
+## Connecting MCP and the CLI
+
+Use the public HTTPS origin of the deployed Worker. For local development,
+use the same loopback origin for discovery, browser sign-in and requests,
+for example `http://127.0.0.1:3000`.
+
+### Remote MCP
+
+Add a Streamable HTTP server at `https://umami.example.com/mcp` and choose
+OAuth in the client. Umami supports public client registration and Client ID
+Metadata Documents. The client discovers the authorization server from the
+`401` challenge and requests `analytics:read` with PKCE S256. Sign in to Umami,
+complete any required two-factor authentication, check the app and return host,
+then approve access.
+
+The server advertises `io.modelcontextprotocol/skills` and serves
+`skill://umami/SKILL.md`. A supporting client can load the skill without a
+separate installation. Clients control whether they load skills. The eight
+read-only tools also work with just the server instructions and tool descriptions.
+
+For example, ask for a seven-day summary of a domain in Asia/Shanghai.
+Use `websites` to find an ID if the name is ambiguous. `stats`, `summary`,
+`trend`, `metrics` and `events` accept rolling ranges such as `24h` or `7d`,
+calendar periods and inclusive `from`/`to` dates. The default timezone is UTC.
+`active` covers five minutes and `realtime` covers thirty.
+
+### Go CLI
+
+Build with Go 1.24 or later using `mise run build` and install to
+`~/.local/bin/umami` using `mise run install`. Existing token users can keep
+their configuration. The CLI accepts a personal API token through stdin or
+`UMAMI_TOKEN`. For interactive OAuth sign-in use the following commands.
+
+```sh
+umami auth login --url https://umami.example.com --oauth
+umami auth status --json
+umami websites --json
+umami summary example.com --range 7d --tz Asia/Shanghai --json
+```
+
+OAuth opens a browser and receives the callback on a temporary port on
+`127.0.0.1`. Add `--no-browser` to print the sign-in URL and open it yourself
+on the same computer. The CLI stores OAuth credentials in the system keyring
+and refreshes expired access automatically. Use a personal token for a headless
+machine without a keyring. Explicit tokens take precedence over saved OAuth
+credentials on queries. Unset `UMAMI_TOKEN` before signing in with `--oauth`.
+
+### Permissions and revocation
+
+An authorization covers the user's own sites and the websites of teams they
+currently belong to. Event rows can contain URLs and query parameters. OAuth
+cannot change data or manage the account. Tokens for `/mcp` and `/api` are
+separate. The CLI uses `/api`.
+
+Revoke a connection under **Settings → Security → Authorized apps**.
+`umami auth logout` revokes the saved CLI OAuth grant and removes its local
+credentials. For personal tokens it removes local configuration only. Revoke
+the token itself under **Settings → Security → API tokens**.
 
 ## Configuration
 
