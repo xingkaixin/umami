@@ -9,9 +9,14 @@ import (
 )
 
 type Config struct {
-	URL      string `json:"url"`
-	Token    string `json:"token"`
-	Timezone string `json:"timezone,omitempty"`
+	URL           string `json:"url"`
+	Token         string `json:"token,omitempty"`
+	OAuthClientID string `json:"oauthClientId,omitempty"`
+	Timezone      string `json:"timezone,omitempty"`
+}
+
+func (c Config) Configured() bool {
+	return c.URL != "" && (c.Token != "" || c.OAuthClientID != "")
 }
 
 func Path() (string, error) {
@@ -84,6 +89,7 @@ func Resolve(flagURL, flagToken, flagTZ string) (Config, string, error) {
 	if err != nil {
 		return Config{}, path, err
 	}
+	savedURL := cfg.URL
 	if v := strings.TrimSpace(os.Getenv("UMAMI_URL")); v != "" {
 		cfg.URL = v
 	}
@@ -105,6 +111,13 @@ func Resolve(flagURL, flagToken, flagTZ string) (Config, string, error) {
 	cfg.URL = strings.TrimRight(strings.TrimSpace(cfg.URL), "/")
 	cfg.Token = strings.TrimSpace(cfg.Token)
 	cfg.Timezone = strings.TrimSpace(cfg.Timezone)
+	if cfg.OAuthClientID != "" {
+		if cfg.Token != "" || strings.TrimSuffix(cfg.URL, "/api") != savedURL {
+			cfg.OAuthClientID = ""
+		} else {
+			cfg.URL = savedURL
+		}
+	}
 	return cfg, path, nil
 }
 

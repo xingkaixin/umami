@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,7 +15,6 @@ import (
 	"time"
 
 	"github.com/xingkaixin/umami/cli/internal/client"
-	"github.com/xingkaixin/umami/cli/internal/config"
 	"github.com/xingkaixin/umami/cli/internal/timeutil"
 )
 
@@ -133,151 +131,6 @@ func parseFlexible(fs *flag.FlagSet, args []string) ([]string, error) {
 	return positionals, nil
 }
 
-func newClient(opts globalOptions) (*client.Client, config.Config, error) {
-	cfg, _, err := config.Resolve(opts.URL, opts.Token, opts.Timezone)
-	if err != nil {
-		return nil, cfg, err
-	}
-	return client.New(cfg.URL, cfg.Token), cfg, nil
-}
-
-func runAuth(ctx context.Context, opts globalOptions, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: umami auth <login|status|logout>")
-	}
-
-	switch args[0] {
-	case "login":
-		fs := flag.NewFlagSet("umami auth login", flag.ContinueOnError)
-		fs.SetOutput(stderr)
-		bindGlobalFlags(fs, &opts)
-		var noVerify bool
-		fs.BoolVar(&noVerify, "no-verify", false, "Save credentials without verifying against the server")
-		if _, err := parseFlexible(fs, args[1:]); err != nil {
-			return err
-		}
-
-		cfg, _, err := config.Resolve(opts.URL, opts.Token, opts.Timezone)
-		if err != nil {
-			return err
-		}
-		if cfg.URL == "" {
-			return fmt.Errorf("--url is required (e.g. https://umami.example.com)")
-		}
-		if cfg.Token == "" {
-			line, err := readTokenFromStdin(stdin)
-			if err != nil {
-				return err
-			}
-			cfg.Token = line
-		}
-		if cfg.Token == "" {
-			return fmt.Errorf("--token is required (or pass via UMAMI_TOKEN / stdin)")
-		}
-
-		var user client.VerifyResponse
-		if !noVerify {
-			user, err = client.New(cfg.URL, cfg.Token).Verify(ctx)
-			if err != nil {
-				return fmt.Errorf("verify token failed: %w", err)
-			}
-		}
-
-		path, err := config.Save(cfg)
-		if err != nil {
-			return err
-		}
-		if opts.JSON {
-			return writeJSON(stdout, map[string]any{
-				"configPath": path,
-				"url":        cfg.URL,
-				"token":      config.MaskToken(cfg.Token),
-				"timezone":   cfg.Timezone,
-				"user":       user,
-			})
-		}
-		if noVerify {
-			fmt.Fprintf(stdout, "Saved config to %s (%s)\n", path, cfg.URL)
-		} else {
-			fmt.Fprintf(stdout, "Authenticated as %s (%s) on %s\nSaved config to %s\n", user.Username, user.Role, cfg.URL, path)
-		}
-		return nil
-
-	case "status":
-		fs := flag.NewFlagSet("umami auth status", flag.ContinueOnError)
-		fs.SetOutput(stderr)
-		bindGlobalFlags(fs, &opts)
-		if _, err := parseFlexible(fs, args[1:]); err != nil {
-			return err
-		}
-
-		cfg, path, err := config.Resolve(opts.URL, opts.Token, opts.Timezone)
-		if err != nil {
-			return err
-		}
-		status := map[string]any{
-			"configPath": path,
-			"url":        cfg.URL,
-			"token":      config.MaskToken(cfg.Token),
-			"timezone":   cfg.Timezone,
-			"configured": cfg.URL != "" && cfg.Token != "",
-		}
-		var user client.VerifyResponse
-		var verifyErr error
-		if cfg.URL != "" && cfg.Token != "" {
-			user, verifyErr = client.New(cfg.URL, cfg.Token).Verify(ctx)
-			if verifyErr == nil {
-				status["authenticated"] = true
-				status["user"] = user
-			} else {
-				status["authenticated"] = false
-				status["error"] = verifyErr.Error()
-			}
-		}
-		if opts.JSON {
-			return writeJSON(stdout, status)
-		}
-		fmt.Fprintf(stdout, "Config:   %s\nURL:      %s\nToken:    %s\n", path, emptyDash(cfg.URL), emptyDash(config.MaskToken(cfg.Token)))
-		if cfg.Timezone != "" {
-			fmt.Fprintf(stdout, "Timezone: %s\n", cfg.Timezone)
-		}
-		if cfg.URL == "" || cfg.Token == "" {
-			fmt.Fprintln(stdout, "Status:   not configured")
-			return nil
-		}
-		if verifyErr != nil {
-			return verifyErr
-		}
-		fmt.Fprintf(stdout, "User:     %s (%s)\n", user.Username, user.Role)
-		return nil
-
-	case "logout":
-		path, err := config.Remove()
-		if err != nil {
-			return err
-		}
-		if opts.JSON {
-			return writeJSON(stdout, map[string]any{"removed": path})
-		}
-		fmt.Fprintf(stdout, "Removed %s\n", path)
-		return nil
-
-	default:
-		return fmt.Errorf("unknown auth subcommand %q (expected login, status, logout)", args[0])
-	}
-}
-
-func readTokenFromStdin(stdin io.Reader) (string, error) {
-	if stdin == nil {
-		return "", nil
-	}
-	scanner := bufio.NewScanner(stdin)
-	if scanner.Scan() {
-		return strings.TrimSpace(scanner.Text()), nil
-	}
-	return "", scanner.Err()
-}
-
 func runWebsites(ctx context.Context, opts globalOptions, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("umami websites", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -290,7 +143,7 @@ func runWebsites(ctx context.Context, opts globalOptions, args []string, stdout,
 		return err
 	}
 
-	c, _, err := newClient(opts)
+	c, _, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -314,14 +167,14 @@ func runWebsites(ctx context.Context, opts globalOptions, args []string, stdout,
 }
 
 type summaryReport struct {
-	Website   client.Website     `json:"website"`
-	Window    timeutil.Window    `json:"window"`
-	Active    int                `json:"activeVisitors"`
+	Website   client.Website      `json:"website"`
+	Window    timeutil.Window     `json:"window"`
+	Active    int                 `json:"activeVisitors"`
 	Stats     client.WebsiteStats `json:"stats"`
-	TopPages  []client.MetricRow `json:"topPages"`
-	Referrers []client.MetricRow `json:"topReferrers"`
-	Countries []client.MetricRow `json:"topCountries"`
-	Devices   []client.MetricRow `json:"devices"`
+	TopPages  []client.MetricRow  `json:"topPages"`
+	Referrers []client.MetricRow  `json:"topReferrers"`
+	Countries []client.MetricRow  `json:"topCountries"`
+	Devices   []client.MetricRow  `json:"devices"`
 }
 
 func runSummary(ctx context.Context, opts globalOptions, args []string, stdout, stderr io.Writer) error {
@@ -344,7 +197,7 @@ func runSummary(ctx context.Context, opts globalOptions, args []string, stdout, 
 		return fmt.Errorf("usage: umami summary <site-id|domain|name> [--range 7d] [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -488,7 +341,7 @@ func runStats(ctx context.Context, opts globalOptions, args []string, stdout, st
 		return fmt.Errorf("usage: umami stats <site> [--range 7d] [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -537,7 +390,7 @@ func runTrend(ctx context.Context, opts globalOptions, args []string, stdout, st
 		return fmt.Errorf("usage: umami trend <site> [--range 7d] [--unit day] [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -621,7 +474,7 @@ func runMetrics(ctx context.Context, opts globalOptions, args []string, stdout, 
 		return fmt.Errorf("usage: umami metrics <site> [--type path] [--limit 20] [--expanded] [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -695,7 +548,7 @@ func runActive(ctx context.Context, opts globalOptions, args []string, stdout, s
 		return fmt.Errorf("usage: umami active <site> [--json]")
 	}
 
-	c, _, err := newClient(opts)
+	c, _, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -726,7 +579,7 @@ func runRealtime(ctx context.Context, opts globalOptions, args []string, stdout,
 		return fmt.Errorf("usage: umami realtime <site> [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -776,7 +629,7 @@ func runEvents(ctx context.Context, opts globalOptions, args []string, stdout, s
 		return fmt.Errorf("usage: umami events <site> [--range 7d] [--limit 20] [--json]")
 	}
 
-	c, cfg, err := newClient(opts)
+	c, cfg, err := newClient(ctx, opts)
 	if err != nil {
 		return err
 	}
@@ -944,9 +797,9 @@ Usage:
   umami <command> [arguments] [flags]
 
 Commands:
-  auth login      Save and verify Umami URL and API token
+  auth login      Sign in with an API token or --oauth
   auth status     Show current configuration and authenticated user
-  auth logout     Remove saved configuration
+  auth logout     Remove saved credentials and revoke OAuth access
   websites        List accessible websites
   summary <site>  Overview stats, active visitors, and top breakdowns
   stats <site>    Key traffic metrics with period comparison
@@ -955,6 +808,10 @@ Commands:
   active <site>   Current active visitor count
   realtime <site> Last 30 minutes realtime snapshot
   events <site>   Recent pageviews and custom events
+
+Authentication:
+  umami auth login --url https://umami.example.com           Read an API token from stdin
+  umami auth login --url https://umami.example.com --oauth   Authorize in your browser
 
 Site matching:
   <site> accepts a website ID, domain, name, or unique partial match.
