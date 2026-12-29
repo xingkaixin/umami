@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getColor, getThemeColors, hex2RGB, hex6, rgb2Hex } from './colors';
+import { getColor, getPastel, getThemeColors, hex2RGB, hex6, rgb2Hex } from './colors';
 
 describe('hex6', () => {
   test('is deterministic for the same input', () => {
@@ -35,6 +35,11 @@ describe('rgb2Hex', () => {
     expect(rgb2Hex(0xff, 0xff, 0xff, '#')).toBe('#ffffff');
   });
 
+  test('pads single-digit channels to two hex digits', () => {
+    expect(rgb2Hex(0x09, 0x0c, 0x06)).toBe('090c06');
+    expect(rgb2Hex(0, 0, 0, '#')).toBe('#000000');
+  });
+
   test('round-trips with hex2RGB for full-byte channels', () => {
     const hex = '2680eb';
     const { r, g, b } = hex2RGB(hex);
@@ -49,6 +54,12 @@ describe('getColor', () => {
 
   test('produces different colors for different seeds', () => {
     expect(getColor('a')).not.toBe(getColor('b'));
+  });
+
+  test('returns a valid 6-character hex string for low-value RGB channels', () => {
+    expect(hex6('session-82')).toBe('9d0c06');
+    expect(getColor('session-82')).toBe('9d0c06');
+    expect(getPastel(getColor('session-82'), 4)).toMatch(/^[0-9a-f]{6}$/);
   });
 });
 
