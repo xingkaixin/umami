@@ -55,11 +55,13 @@ describe('getChannelMetrics D1 query', () => {
     expect(params).toBe(parseFiltersResult.queryParams);
   });
 
-  test('emits the direct/paidAds/referral CASE branches in order', async () => {
+  test('classifies missing sources as direct after checking campaign tags', async () => {
     await getChannelMetrics('website-1', {});
     const [query] = rawQueryMock.mock.calls[0];
 
-    expect(query).toContain("when referrer_domain = '' and url_query = '' then 'direct'");
+    expect(query).toContain(
+      "when coalesce(referrer_domain, '') = '' and coalesce(url_query, '') = '' then 'direct'",
+    );
     expect(query).toContain("then 'paidAds'");
     expect(query).toContain("utm_medium like '%affiliate%' then 'affiliate'");
     expect(query).toContain("utm_medium like '%sms%' or utm_source like '%sms%' then 'sms'");

@@ -352,9 +352,54 @@ test('keeps custom-event duration and non-bounce under referrer filter and break
     ]),
   );
 
+  expect(await q.getChannelMetrics(isolatedSite, filters)).toContainEqual({ x: 'email', y: 1 });
   const revenueChannels = await getRevenueMetrics(isolatedSite, revenueParams, {}, 'channel');
   expect(revenueChannels).toEqual([
     { name: 'direct', value: 42 },
     { name: 'email', value: 18 },
+  ]);
+});
+
+test('repeated journey steps do not displace the next page', async () => {
+  const visitId = crypto.randomUUID();
+  const startDate = new Date('2026-09-01');
+  for (const [index, urlPath] of ['/', '/', '/buy'].entries()) {
+    await q.saveEvent({
+      websiteId: site,
+      sessionId: session,
+      visitId,
+      eventType: 1,
+      urlPath,
+      createdAt: new Date(+startDate + index * 1000),
+    });
+  }
+  const rows = await q.getJourney(
+    site,
+    { startDate, endDate: new Date('2026-09-02'), steps: 2 },
+    {},
+  );
+  expect(rows[0]).toMatchObject({ items: expect.arrayContaining(['/', '/buy']), count: 1 });
+});
+
+test('a later referral does not replace a direct entry', async () => {
+  const startDate = new Date('2026-09-03');
+  const range = { startDate, endDate: new Date('2026-09-04') };
+  const base = {
+    websiteId: site,
+    sessionId: session,
+    visitId: crypto.randomUUID(),
+    eventType: 1,
+    hostname: 'example.com',
+    urlPath: '/',
+  };
+  await q.saveEvent({ ...base, createdAt: startDate });
+  await q.saveEvent({
+    ...base,
+    referrerDomain: 'google.com',
+    createdAt: new Date(+startDate + 1000),
+  });
+  expect(await q.getChannelMetrics(site, range)).toEqual([{ x: 'direct', y: 1 }]);
+  expect(await q.getChannelExpandedMetrics(site, range)).toMatchObject([
+    { name: 'direct', pageviews: 2 },
   ]);
 });

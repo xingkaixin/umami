@@ -104,18 +104,25 @@ export async function getJourney(
 
   return rawQuery(
     `
-    WITH events AS (
-      select distinct
+    WITH ordered_events AS (
+      select
           website_event.visit_id,
-          website_event.referrer_path,
-          coalesce(nullIf(website_event.event_name, ''), website_event.url_path) "event",
-          row_number() OVER (PARTITION BY visit_id ORDER BY website_event.created_at) AS event_number
+          website_event.created_at,
+          website_event.event_id,
+          coalesce(nullif(website_event.event_name, ''), website_event.url_path) as event,
+          lag(coalesce(nullif(website_event.event_name, ''), website_event.url_path))
+            over (partition by visit_id order by website_event.created_at, website_event.event_id) as previous_event
       from website_event
       ${cohortQuery}
       ${joinSessionQuery}
       where website_event.website_id = {{websiteId}}
         and website_event.created_at between {{startDate}} and {{endDate}}
         ${filterQuery}),
+    events AS (
+      select visit_id, event,
+        row_number() over (partition by visit_id order by created_at, event_id) as event_number
+      from ordered_events
+      where previous_event is null or previous_event != event),
     ${sequenceQuery}
     select *
     from sequences
