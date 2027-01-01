@@ -221,3 +221,20 @@ test('parseRequest keeps filters for shares that allow them and for signed-in us
     expect((await parseFilteredQuery()).query).toEqual(FILTERED_QUERY);
   }
 });
+
+test('shares without Sessions cannot filter by visitor ID or session properties', async () => {
+  vi.mocked(checkAuth).mockResolvedValue({ shareToken: { parameters: { overview: true } } } as any);
+  const { query } = await parseFilteredQuery();
+  expect(query).not.toHaveProperty('distinctId');
+  expect(query).not.toHaveProperty('spf0');
+  expect(query.epf0).toBe(FILTERED_QUERY.epf0);
+  const { body } = await parseRequest(
+    new Request('http://localhost/api/reports/goal', {
+      method: 'POST',
+      body: JSON.stringify({
+        filters: { distinctId1: 'eq.alice', spf1: '1.eq.tier.paid', country: 'US' },
+      }),
+    }),
+  );
+  expect(body.filters).toEqual({ country: 'US' });
+});

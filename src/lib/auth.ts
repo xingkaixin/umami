@@ -21,6 +21,7 @@ import { getShare } from '@/queries/drizzle/share';
 import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getTwoFactorAuth } from '@/queries/drizzle/twoFactor';
 import { getUser } from '@/queries/drizzle/user';
+import { getWebsite } from '@/queries/drizzle/website';
 
 const log = debug('umami:auth');
 const API_TOKEN_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -225,10 +226,16 @@ export async function parseShareToken(request: Request) {
       return null;
     }
 
-    if (share.shareType === ENTITY_TYPE.link || share.shareType === ENTITY_TYPE.pixel) {
-      const entity =
-        share.shareType === ENTITY_TYPE.link ? await getLink(entityId) : await getPixel(entityId);
-      if (!entity || entity.deletedAt) return null;
+    if (share.shareType === ENTITY_TYPE.website) {
+      const website = await getWebsite(entityId);
+      if (!website || website.deletedAt) return null;
+    } else if (share.shareType === ENTITY_TYPE.link || share.shareType === ENTITY_TYPE.pixel) {
+      // Legacy links and pixels can share a website ID. Analytics are keyed by ID alone.
+      const [entity, website] = await Promise.all([
+        share.shareType === ENTITY_TYPE.link ? getLink(entityId) : getPixel(entityId),
+        getWebsite(entityId),
+      ]);
+      if (!entity || entity.deletedAt || website) return null;
     }
 
     const current = { ...token, parameters: share.parameters };

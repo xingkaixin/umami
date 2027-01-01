@@ -1,5 +1,5 @@
 import { NavMenu } from '@/components/common/NavMenu';
-import { useMessages, useNavigation } from '@/components/hooks';
+import { useMessages, useNavigation, useShare } from '@/components/hooks';
 import {
   AppWindow,
   Cpu,
@@ -28,6 +28,7 @@ import {
   Waypoints,
 } from '@/components/icons';
 import { Lightning } from '@/components/svg';
+import { allowShareSection } from '@/lib/share';
 
 export function WebsiteExpandedMenu({
   excludedIds = [],
@@ -37,12 +38,15 @@ export function WebsiteExpandedMenu({
   onItemClick?: () => void;
 }) {
   const { t, labels } = useMessages();
+  const share = useShare();
+  const allowVisitors = !share || allowShareSection(share, 'sessions');
   const {
     updateParams,
     query: { view },
   } = useNavigation();
 
-  const filterExcluded = (item: { id: string }) => !excludedIds.includes(item.id);
+  const filterExcluded = (item: { id: string }) =>
+    !excludedIds.includes(item.id) && (allowVisitors || item.id !== 'distinctId');
 
   const items = [
     {

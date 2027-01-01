@@ -1,6 +1,7 @@
 import { hasPermission } from '@/lib/auth';
 import { PERMISSIONS } from '@/lib/constants';
 import { getEntity } from '@/lib/entity';
+import { allowShareSection } from '@/lib/share';
 import type { Auth } from '@/lib/types';
 import { getAccessibleWebsiteIds, getTeamUser, getWebsite } from '@/queries/drizzle';
 
@@ -50,15 +51,20 @@ export async function canViewBatchWebsites({ user, shareToken }: Auth, websiteId
     return requestedIds;
   }
 
+  const shareAllowsCharts =
+    shareToken &&
+    (allowShareSection(shareToken, 'overview') || allowShareSection(shareToken, 'compare'));
   const shareAllowedIds = new Set(
-    [
-      shareToken?.websiteId,
-      shareToken?.pixelId,
-      shareToken?.linkId,
-      ...(shareToken?.websiteIds ?? []),
-      ...(shareToken?.pixelIds ?? []),
-      ...(shareToken?.linkIds ?? []),
-    ].filter((id): id is string => Boolean(id)),
+    shareAllowsCharts
+      ? [
+          shareToken.websiteId,
+          shareToken.pixelId,
+          shareToken.linkId,
+          ...(shareToken.websiteIds ?? []),
+          ...(shareToken.pixelIds ?? []),
+          ...(shareToken.linkIds ?? []),
+        ].filter((id): id is string => Boolean(id))
+      : [],
   );
 
   if (!user) {

@@ -1,5 +1,6 @@
 import { FILTER_COLUMNS, OPERATORS } from '@/lib/constants';
 import { parseSessionPropertyFilters, parseUniversalEventPropertyFilters } from '@/lib/params';
+import { allowShareSection, isVisitorFilterParam } from '@/lib/share';
 import { safeDecodeURIComponent } from '@/lib/url';
 import { useShare } from './context/useShare';
 import { useFields } from './useFields';
@@ -13,6 +14,7 @@ export function useFilters() {
   const { fields } = useFields();
   const operatorLabels = useOperatorLabels();
   const share = useShare();
+  const allowVisitorFilters = !share || allowShareSection(share, 'sessions');
   const allowFilter = share?.parameters?.allowFilter !== false;
 
   const operators = [
@@ -62,6 +64,7 @@ export function useFilters() {
 
   const filters = allowFilter
     ? Object.keys(query).reduce((arr, key) => {
+        if (!allowVisitorFilters && isVisitorFilterParam(key)) return arr;
         const baseName = key.replace(/\d+$/, '');
         if (FILTER_COLUMNS[baseName]) {
           let operator = 'eq';
@@ -70,7 +73,7 @@ export function useFilters() {
 
           const match = value.match(/^([a-z]+)\.(.*)/);
 
-          if (match) {
+          if (match && typeFilters.string.some(operator => operator === match[1])) {
             operator = match[1];
             value = match[2];
           }
@@ -88,7 +91,8 @@ export function useFilters() {
     : [];
   const eventPropertyFilters =
     allowFilter && pathname.endsWith('/events') ? parseUniversalEventPropertyFilters(query) : [];
-  const sessionPropertyFilters = allowFilter ? parseSessionPropertyFilters(query) : [];
+  const sessionPropertyFilters =
+    allowFilter && allowVisitorFilters ? parseSessionPropertyFilters(query) : [];
 
   const getFilters = (type: string) => {
     return (

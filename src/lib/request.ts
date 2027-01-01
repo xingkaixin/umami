@@ -17,7 +17,12 @@ import {
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
 import { badRequest, forbidden, unauthorized } from '@/lib/response';
-import { allowShareFilter, excludeShareFilterParam } from '@/lib/share';
+import {
+  allowShareFilter,
+  allowShareSection,
+  excludeShareFilterParam,
+  isVisitorFilterParam,
+} from '@/lib/share';
 import type { QueryFilters } from '@/lib/types';
 import { getWebsiteSegment } from '@/queries/drizzle';
 
@@ -81,17 +86,24 @@ export async function parseRequest(
     }
 
     if (auth?.shareToken && !allowShareFilter(auth.shareToken.parameters)) {
-      removeFilterParams(query, options?.keepParams);
-      removeFilterParams(body?.filters);
+      removeFilterParams(query, excludeShareFilterParam, options?.keepParams);
+      removeFilterParams(body?.filters, excludeShareFilterParam);
+    } else if (auth?.shareToken && !allowShareSection(auth.shareToken, 'sessions')) {
+      removeFilterParams(query, isVisitorFilterParam, options?.keepParams);
+      removeFilterParams(body?.filters, isVisitorFilterParam);
     }
   }
 
   return { url, query, body, auth, error };
 }
 
-function removeFilterParams(params?: Record<string, any>, keepParams: string[] = []) {
+function removeFilterParams(
+  params: Record<string, any> | undefined,
+  exclude: (key: string) => boolean,
+  keepParams: string[] = [],
+) {
   for (const key of Object.keys(params ?? {})) {
-    if (excludeShareFilterParam(key) && !keepParams.includes(key)) {
+    if (exclude(key) && !keepParams.includes(key)) {
       delete params[key];
     }
   }

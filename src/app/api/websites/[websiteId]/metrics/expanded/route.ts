@@ -29,6 +29,10 @@ export async function GET(
     return unauthorized();
   }
 
+  if (query.type === 'distinctId' && !(await canViewWebsiteSection(auth, websiteId, 'sessions'))) {
+    return unauthorized();
+  }
+
   const filters = await getQueryFilters(query, websiteId);
   const rows = await getMetricRows(websiteId, filters, { ...query, expanded: true });
   return rows ? json(rows) : badRequest();

@@ -1,44 +1,12 @@
 import { ENTITY_TYPE } from '@/lib/constants';
+import { allowShareSection, type ShareSection } from '@/lib/share';
 import type { Auth } from '@/lib/types';
 import { getAccessibleWebsiteIds } from '@/queries/drizzle/website';
 import { canViewWebsite } from './website';
 
-export type ShareSection =
-  | 'overview'
-  | 'events'
-  | 'sessions'
-  | 'realtime'
-  | 'performance'
-  | 'compare'
-  | 'breakdown'
-  | 'goals'
-  | 'funnels'
-  | 'journeys'
-  | 'retention'
-  | 'utm'
-  | 'revenue'
-  | 'attribution';
-
-const SHARE_SECTIONS: ShareSection[] = [
-  'overview',
-  'events',
-  'sessions',
-  'realtime',
-  'performance',
-  'compare',
-  'breakdown',
-  'goals',
-  'funnels',
-  'journeys',
-  'retention',
-  'utm',
-  'revenue',
-  'attribution',
-];
+export type { ShareSection } from '@/lib/share';
 
 type ShareSectionInput = ShareSection | ShareSection[];
-
-const BOARD_SHARE_EXCLUDED_SECTIONS: ShareSection[] = ['sessions'];
 
 function isBoardShare(auth: Auth | null | undefined) {
   return auth?.shareToken?.shareType === ENTITY_TYPE.board;
@@ -82,24 +50,7 @@ export async function canViewWebsiteSection(
   }
 
   const sections = Array.isArray(section) ? section : [section];
-  const hasSectionParameters = SHARE_SECTIONS.some(
-    key => typeof shareToken.parameters?.[key] === 'boolean',
-  );
-
-  if (!hasSectionParameters) {
-    if (isBoardShare(auth)) {
-      return sections.some(key => !BOARD_SHARE_EXCLUDED_SECTIONS.includes(key));
-    }
-
-    return true;
-  }
-
-  // Section flags on a board share never unlock the excluded sections.
-  return sections.some(
-    key =>
-      shareToken.parameters?.[key] === true &&
-      !(isBoardShare(auth) && BOARD_SHARE_EXCLUDED_SECTIONS.includes(key)),
-  );
+  return sections.some(key => allowShareSection(shareToken, key));
 }
 
 // Board components only render aggregates, so board shares cannot read individual rows.

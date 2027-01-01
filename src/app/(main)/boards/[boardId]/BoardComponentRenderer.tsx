@@ -35,11 +35,17 @@ function BoardComponentRendererComponent({
     );
   }
 
+  const props = Object.fromEntries(
+    (definition.configFields ?? [])
+      .filter(({ name }) => config.props?.[name] !== undefined)
+      .map(({ name }) => [name, config.props[name]]),
+  );
+
   return (
     <Component
       {...(websiteId ? { websiteId } : {})}
       {...(isPreview ? { isPreview } : {})}
-      {...config.props}
+      {...props}
     />
   );
 }

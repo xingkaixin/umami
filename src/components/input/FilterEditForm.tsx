@@ -1,10 +1,18 @@
 import { Button, Column, Row, Tab, TabList, TabPanel, Tabs } from '@umami/react-zen';
 import { useState } from 'react';
-import { useBoard, useFilters, useMessages, useMobile, useNavigation } from '@/components/hooks';
+import {
+  useBoard,
+  useFilters,
+  useMessages,
+  useMobile,
+  useNavigation,
+  useShare,
+} from '@/components/hooks';
 import { FieldFilters } from '@/components/input/FieldFilters';
 import { SegmentFilters } from '@/components/input/SegmentFilters';
 import { PropertyFilters } from '@/components/property-data/PropertyFilters';
 import { getBoardEntityIds, getBoardType, isOpenBoardType } from '@/lib/boards';
+import { allowShareSection } from '@/lib/share';
 import type { EventPropertyFilter, SessionPropertyFilter } from '@/lib/types';
 
 export interface FilterEditFormProps {
@@ -27,8 +35,11 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
   } = useNavigation();
   const { filters, eventPropertyFilters, sessionPropertyFilters } = useFilters();
   const { t, labels } = useMessages();
+  const share = useShare();
+  const allowVisitors = !share || allowShareSection(share, 'sessions');
   const [currentFilters, setCurrentFilters] = useState(filters);
-  const [currentEventPropertyFilters, setCurrentEventPropertyFilters] = useState(eventPropertyFilters);
+  const [currentEventPropertyFilters, setCurrentEventPropertyFilters] =
+    useState(eventPropertyFilters);
   const [currentSessionPropertyFilters, setCurrentSessionPropertyFilters] =
     useState(sessionPropertyFilters);
   const [currentSegment, setCurrentSegment] = useState(segment);
@@ -69,6 +80,8 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
         ? ['event']
         : [];
 
+  if (!allowVisitors) excludedFields.push('distinctId');
+
   const handleReset = () => {
     setCurrentFilters([]);
     setCurrentEventPropertyFilters([]);
@@ -105,7 +118,9 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
         WebkitOverflowScrolling: 'touch',
       } as const)
     : undefined;
-  const mobileTabStyle = isMobile ? ({ flex: '0 0 auto', whiteSpace: 'nowrap' } as const) : undefined;
+  const mobileTabStyle = isMobile
+    ? ({ flex: '0 0 auto', whiteSpace: 'nowrap' } as const)
+    : undefined;
 
   return (
     <Column width={isMobile ? 'auto' : '800px'} gap="6" style={{ flex: 1, minHeight: 0 }}>
@@ -138,7 +153,7 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
                   {t(labels.eventProperties)}
                 </Tab>
               )}
-              {websiteId && (
+              {websiteId && allowVisitors && (
                 <Tab id="session-data" style={mobileTabStyle}>
                   {t(labels.sessionData)}
                 </Tab>
@@ -185,7 +200,7 @@ export function FilterEditForm({ websiteId, onChange, onClose }: FilterEditFormP
             />
           </TabPanel>
         )}
-        {!isPixelLink && websiteId && (
+        {!isPixelLink && websiteId && allowVisitors && (
           <TabPanel id="session-data" style={panelStyle}>
             <PropertyFilters
               source="session"
