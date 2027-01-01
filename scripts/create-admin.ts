@@ -22,7 +22,7 @@ try {
     file,
     JSON.stringify({
       sql: "insert into user (user_id, username, password, role) values (?, ?, ?, 'admin')",
-      params: [id, username, hashPassword(password)],
+      params: [id, username, await hashPassword(password)],
     }),
     { mode: 0o600 },
   );
