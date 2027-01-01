@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     return json(share);
   } catch (e) {
     if (isUniqueConstraintError(e, 'share.slug')) {
-      return badRequest({ message: 'That slug is already taken.' });
+      return badRequest({ code: 'duplicate-slug', message: 'That slug is already taken.' });
     }
 
     return serverError(e);

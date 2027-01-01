@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { isUniqueConstraintError } from '@/db/errors';
 import { uuid } from '@/lib/crypto';
 import { isEntityIdInUse } from '@/lib/entity';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { badRequest, json, unauthorized } from '@/lib/response';
+import { badRequest, json, serverError, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { isValidLinkUrl } from '@/lib/url';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
@@ -65,7 +66,12 @@ export async function POST(request: Request) {
     data.userId = auth.user.id;
   }
 
-  const result = await createLink(data);
-
-  return json(result);
+  try {
+    return json(await createLink(data));
+  } catch (e) {
+    if (isUniqueConstraintError(e, 'link.slug')) {
+      return badRequest({ code: 'duplicate-slug', message: 'That slug is already taken.' });
+    }
+    return serverError(e);
+  }
 }

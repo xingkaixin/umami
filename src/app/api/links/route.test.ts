@@ -87,3 +87,15 @@ test('POST rejects script, local-content and credential-bearing destinations', a
     expect(schema.safeParse({ name: 'Docs', url, slug: 'abcdefgh' }).success, url).toBe(false);
   }
 });
+
+test('reports duplicate slugs when creating a link', async () => {
+  parseRequestMock.mockResolvedValue({
+    auth: { user: { id: 'user-1' } },
+    body: { slug: 'abcdefgh' },
+  });
+  canCreateWebsiteMock.mockResolvedValue(true);
+  createLinkMock.mockRejectedValue(new Error('UNIQUE constraint failed: link.slug'));
+  const response = await POST(new Request('http://localhost/api/links', { method: 'POST' }));
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ error: { code: 'duplicate-slug' } });
+});
