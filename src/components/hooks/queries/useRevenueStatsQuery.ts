@@ -45,7 +45,7 @@ export function useRevenueStatsQuery(
         compare,
         startAt,
         endAt,
-        compareTimezone: timezone,
+        timezone,
         ...filters,
       }),
     enabled: !!(websiteId && currency),

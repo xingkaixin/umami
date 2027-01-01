@@ -18,7 +18,7 @@ export function useRevenueMetricsQuery(
   options?: ReactQueryOptions<RevenueMetricsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters({ includePagination: false });
 
   return useQuery<RevenueMetricsData>({
@@ -28,6 +28,7 @@ export function useRevenueMetricsQuery(
         websiteId,
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       },
@@ -36,6 +37,7 @@ export function useRevenueMetricsQuery(
       get(`/websites/${websiteId}/revenue/metrics`, {
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       }),

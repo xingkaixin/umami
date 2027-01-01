@@ -18,7 +18,7 @@ export function useWebsiteMetricsQuery(
   options?: ReactQueryOptions<WebsiteMetricsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters();
   const overview = useWebsiteOverviewContext();
   const hasExtraParams = Object.keys(params).some(
@@ -32,9 +32,7 @@ export function useWebsiteMetricsQuery(
   const managedByOverview = Boolean(
     overview && overview.websiteId === websiteId && isOverviewMetric,
   );
-  const deferredByOverview = Boolean(
-    managedByOverview && (overview.isFetching || overview.error),
-  );
+  const deferredByOverview = Boolean(managedByOverview && (overview.isFetching || overview.error));
 
   const result = useQuery<WebsiteMetricsData>({
     queryKey: [
@@ -43,6 +41,7 @@ export function useWebsiteMetricsQuery(
         websiteId,
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       },
@@ -51,6 +50,7 @@ export function useWebsiteMetricsQuery(
       get(`/websites/${websiteId}/metrics`, {
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       }),

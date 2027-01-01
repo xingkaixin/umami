@@ -1,7 +1,6 @@
-import { z } from 'zod';
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { json, unauthorized } from '@/lib/response';
-import { filterParams, withPeriodDateRange } from '@/lib/schema';
+import { filterParams, timezoneParam, withPeriodDateRange } from '@/lib/schema';
 import { canViewWebsiteSection } from '@/permissions';
 import { getWebsiteSessionStats } from '@/queries/sql';
 
@@ -10,8 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ websiteId: string }> },
 ) {
   const schema = withPeriodDateRange({
-    startAt: z.coerce.number().int(),
-    endAt: z.coerce.number().int(),
+    timezone: timezoneParam.optional(),
     ...filterParams,
   });
 

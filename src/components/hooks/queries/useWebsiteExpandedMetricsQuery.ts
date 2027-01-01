@@ -19,7 +19,7 @@ export function useWebsiteExpandedMetricsQuery(
   options?: ReactQueryOptions<WebsiteExpandedMetricsData>,
 ) {
   const { get, useQuery } = useApi();
-  const { startAt, endAt } = useDateParameters();
+  const { startAt, endAt, timezone } = useDateParameters();
   const filters = useFilterParameters();
 
   return useQuery<WebsiteExpandedMetricsData>({
@@ -29,6 +29,7 @@ export function useWebsiteExpandedMetricsQuery(
         websiteId,
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       },
@@ -37,6 +38,7 @@ export function useWebsiteExpandedMetricsQuery(
       get(`/websites/${websiteId}/metrics/expanded`, {
         startAt,
         endAt,
+        timezone,
         ...filters,
         ...params,
       }),

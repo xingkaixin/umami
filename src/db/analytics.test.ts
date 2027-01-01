@@ -158,6 +158,10 @@ test('keeps the cohort action required when matching any demographic filter', as
     { x: '2026-03-08T00:00:00Z', y: 2 },
   ]);
   expect(await getPageviewStats(websiteId, allFilters)).toEqual([]);
+  const sameField = { ...anyFilters, cohort_event1: 'eq.signup' };
+  expect(await getPageviewStats(websiteId, sameField)).toEqual([
+    { x: '2026-03-08T00:00:00Z', y: 2 },
+  ]);
 });
 
 test('preserves session property timestamps when updating without an explicit date', async () => {
@@ -316,7 +320,7 @@ test('getWebsiteOverview returns empty results when startDate exceeds endDate in
   expect(result.metrics).toEqual({ path: [], referrer: [], browser: [], country: [] });
 });
 
-test('getWebsiteOverview keeps UTC semantics for date session property filters on stats and metrics', async () => {
+test('getWebsiteOverview uses the chart timezone for date session property filters on stats and metrics', async () => {
   await createSession({
     id: sessionId,
     websiteId,
@@ -346,12 +350,13 @@ test('getWebsiteOverview keeps UTC semantics for date session property filters o
   const standaloneStats = await getWebsiteStats(websiteId, {
     startDate,
     endDate,
+    timezone: 'America/New_York',
     sessionPropertyFilters,
   });
 
   expect(overview.stats).toMatchObject(standaloneStats);
-  expect(overview.stats.pageviews).toBe(1);
-  expect(overview.metrics.path).toEqual([{ x: '/home', y: 1 }]);
+  expect(overview.stats.pageviews).toBe(0);
+  expect(overview.metrics.path).toEqual([]);
 });
 
 test('keeps table search ANDed and segment match isolated from active match-any filters', async () => {
@@ -377,20 +382,16 @@ test('keeps table search ANDed and segment match isolated from active match-any 
   const rows = await getPageviewMetrics(websiteId, { type: 'path', limit: 10 }, filters);
   expect(rows).toEqual([{ x: '/blog/post', y: 1 }]);
 
-  const segmentRows = await getPageviewMetrics(
-    websiteId,
-    { type: 'path', limit: 10 },
-    {
-      startDate,
-      endDate,
-      match: 'any',
-      browser: 'eq.chrome',
-      country: 'eq.CA',
-      path: 'eq./pricing',
-      segmentKeys: ['path'],
-      segmentMatch: 'all',
-    } as any,
-  );
+  const segmentRows = await getPageviewMetrics(websiteId, { type: 'path', limit: 10 }, {
+    startDate,
+    endDate,
+    match: 'any',
+    browser: 'eq.chrome',
+    country: 'eq.CA',
+    path: 'eq./pricing',
+    segmentKeys: ['path'],
+    segmentMatch: 'all',
+  } as any);
   expect(segmentRows).toEqual([{ x: '/pricing', y: 1 }]);
 });
 

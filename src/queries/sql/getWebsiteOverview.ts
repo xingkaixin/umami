@@ -44,10 +44,6 @@ export async function getWebsiteOverview(websiteId: string, filters: QueryFilter
     };
   }
 
-  // Standalone stats and metrics use UTC for date properties. The dashboard timezone only
-  // determines calendar boundaries for comparisons.
-  const utcFilters: QueryFilters = { ...filters, timezone: undefined };
-
   const { startDate: compareStartDate, endDate: compareEndDate } = getCompareDate(
     filters.compare ?? 'prev',
     startDate,
@@ -68,20 +64,20 @@ export async function getWebsiteOverview(websiteId: string, filters: QueryFilter
     browserQuery,
     countryQuery,
   ] = await Promise.all([
-    buildWebsiteStatsQuery(websiteId, utcFilters),
+    buildWebsiteStatsQuery(websiteId, filters),
     hasCompareRange
       ? buildWebsiteStatsQuery(websiteId, {
-          ...utcFilters,
+          ...filters,
           startDate: compareStartDate,
           endDate: compareEndDate,
         })
       : null,
     buildPageviewAndSessionStatsQuery(websiteId, filters),
     buildWeeklyTrafficQuery(websiteId, filters),
-    buildPageviewMetricsQuery(websiteId, { type: 'path', limit: 10 }, utcFilters),
-    buildPageviewMetricsQuery(websiteId, { type: 'referrer', limit: 10 }, utcFilters),
-    buildSessionMetricsQuery(websiteId, { type: 'browser', limit: 10 }, utcFilters),
-    buildSessionMetricsQuery(websiteId, { type: 'country' }, utcFilters),
+    buildPageviewMetricsQuery(websiteId, { type: 'path', limit: 10 }, filters),
+    buildPageviewMetricsQuery(websiteId, { type: 'referrer', limit: 10 }, filters),
+    buildSessionMetricsQuery(websiteId, { type: 'browser', limit: 10 }, filters),
+    buildSessionMetricsQuery(websiteId, { type: 'country' }, filters),
   ]);
 
   const batchQueries = [
