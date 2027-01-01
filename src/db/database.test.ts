@@ -439,3 +439,31 @@ test('manages read-only personal API tokens end to end', async () => {
   );
   expect(afterRevokeRes.status).toBe(401);
 });
+
+test('deleting a report author keeps reports on surviving team sites', async () => {
+  const { deleteUser } = await import('@/queries/drizzle/user');
+  const { report } = await import('./schema');
+  const teamId = crypto.randomUUID();
+  const websiteId = crypto.randomUUID();
+  const owner = crypto.randomUUID();
+  const author = crypto.randomUUID();
+  for (const id of [owner, author]) {
+    await createUser({ id, username: id, password: 'hash', role: 'user' });
+  }
+  await createTeam({ id: teamId, name: 'Team' }, owner);
+  await createWebsite({ id: websiteId, name: 'Site', domain: 'example.com', teamId });
+  const db = getDatabase();
+  await db
+    .insert(report)
+    .values({
+      id: crypto.randomUUID(),
+      userId: author,
+      websiteId,
+      type: 'goal',
+      name: 'Goal',
+      description: '',
+      parameters: {},
+    });
+  await deleteUser(author);
+  expect(await db.select().from(report).get()).toMatchObject({ userId: owner, websiteId });
+});
