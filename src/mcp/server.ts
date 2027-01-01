@@ -59,7 +59,7 @@ export async function handleMcp(request: Request, userId: string) {
   const handler = createMcpHandler(() => {
     const server = new McpServer(
       { name: 'umami', version: '3.3.1' },
-      { extensions: [catalog], instructions },
+      { extensions: [catalog], instructions, capabilities: { tools: { listChanged: false } } },
     );
     registerTools(server, userId);
     return server;
@@ -176,7 +176,7 @@ function registerTools(server: McpServer, userId: string) {
 
   tool(
     'metrics',
-    'Rank a dimension. Expanded rows include pageviews, visitors, visits, bounces and total time.',
+    'Rank a dimension. For pages, y counts unique visitors. Use expanded rows for pageviews, visitors, visits, bounces and total time.',
     z.strictObject({
       ...report,
       type: z.enum([...EVENT_COLUMNS, ...SESSION_COLUMNS, 'channel']).default('path'),
