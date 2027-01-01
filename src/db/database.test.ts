@@ -274,7 +274,7 @@ test('keeps the current login after a password change and rejects the previous t
   await createUser({
     id: userId,
     username: 'alice',
-    password: hashPassword('old-password'),
+    password: await hashPassword('old-password'),
     role: 'user',
   });
   const loginResponse = await login(
@@ -311,7 +311,12 @@ it('limits a login to 2FA setup routes until required 2FA is enabled', async () 
   const { setGlobalTwoFactorRequired } = await import('@/queries/drizzle/twoFactor');
   vi.stubEnv('TWO_FACTOR_ENCRYPTION_KEY', 'a'.repeat(64));
   const userId = crypto.randomUUID();
-  await createUser({ id: userId, username: 'alice', password: hashPassword('pass'), role: 'user' });
+  await createUser({
+    id: userId,
+    username: 'alice',
+    password: await hashPassword('pass'),
+    role: 'user',
+  });
   await setGlobalTwoFactorRequired(true);
   const response = await login(
     new Request('http://localhost/api/auth/login', {
@@ -344,7 +349,7 @@ test('manages read-only personal API tokens end to end', async () => {
   await createUser({
     id: userId,
     username: 'cliuser',
-    password: hashPassword('pass1234'),
+    password: await hashPassword('pass1234'),
     role: 'user',
   });
   await createWebsite({
@@ -433,4 +438,32 @@ test('manages read-only personal API tokens end to end', async () => {
     }),
   );
   expect(afterRevokeRes.status).toBe(401);
+});
+
+test('deleting a report author keeps reports on surviving team sites', async () => {
+  const { deleteUser } = await import('@/queries/drizzle/user');
+  const { report } = await import('./schema');
+  const teamId = crypto.randomUUID();
+  const websiteId = crypto.randomUUID();
+  const owner = crypto.randomUUID();
+  const author = crypto.randomUUID();
+  for (const id of [owner, author]) {
+    await createUser({ id, username: id, password: 'hash', role: 'user' });
+  }
+  await createTeam({ id: teamId, name: 'Team' }, owner);
+  await createWebsite({ id: websiteId, name: 'Site', domain: 'example.com', teamId });
+  const db = getDatabase();
+  await db
+    .insert(report)
+    .values({
+      id: crypto.randomUUID(),
+      userId: author,
+      websiteId,
+      type: 'goal',
+      name: 'Goal',
+      description: '',
+      parameters: {},
+    });
+  await deleteUser(author);
+  expect(await db.select().from(report).get()).toMatchObject({ userId: owner, websiteId });
 });

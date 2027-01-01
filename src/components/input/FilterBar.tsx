@@ -190,7 +190,12 @@ export function FilterBar({ websiteId }: { websiteId?: string }) {
                   <SegmentEditForm
                     websiteId={websiteId}
                     onClose={close}
-                    filters={filters}
+                    match={query.match === 'any' ? 'any' : 'all'}
+                    filters={filters.map(({ type, operator, value }) => ({
+                      name: type,
+                      operator,
+                      value,
+                    }))}
                     sessionPropertyFilters={sessionPropertyFilters}
                   />
                 );

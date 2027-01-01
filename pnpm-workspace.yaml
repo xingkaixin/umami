@@ -9,6 +9,7 @@ allowBuilds:
   msw: false
   sharp: false
   workerd: true
+minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@umami/react-zen'
   - serialize-javascript@7.1.4
@@ -16,20 +17,23 @@ overrides:
   '@babel/core@<7.29.6': 7.29.6
   'brace-expansion@<1.1.21': 1.1.21
   'brace-expansion@>=2.0.0 <2.1.7': 2.1.7
-  'browserslist@<4.28.7': 4.28.7
-  'cross-spawn@<6.0.7': 6.0.7
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  'browserslist@<4.28.7': ^4.28.7
+  'cross-spawn@<6.0.8': 6.0.8
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'd3-color@<3.1.0': 3.1.0
   'esbuild@>=0.27.3 <0.28.1': 0.28.2
   'fast-uri@>=3.0.0 <3.1.9': 3.1.9
   'fflate@>=0.4.5 <0.4.9': 0.4.9
   'fflate@>=0.7.0 <0.7.5': 0.7.5
-  'js-yaml@>=4.0.0 <4.3.2': 4.3.2
+  'js-yaml@>=4.0.0 <4.3.3': 4.3.3
   'minimatch@<3.1.4': 3.1.4
   'minimatch@>=5.0.0 <5.1.8': 5.1.8
   'minimatch@>=9.0.0 <9.0.7': 9.0.7
   'nanoid@>=3.0.0 <3.3.18': 3.3.18
-  'postcss-selector-parser@>=7.0.0 <7.1.6': 7.1.7
+  'postcss-selector-parser@>=7.0.0 <7.1.8': 7.1.8
+  'semver@>=5 <5.7.3': 5.7.3
+  'semver@>=6 <6.3.2': 6.3.2
+  'semver@>=7 <7.8.6': 7.8.6
   'serialize-javascript@>=7.0.0 <7.1.3': 7.1.4
   'sharp@>=0.35.0 <0.35.5': 0.35.5
   'shell-quote@<1.11.0': 1.12.0
@@ -38,4 +42,12 @@ overrides:
   'terser@<5.51.3': 5.51.3
   'undici@>=7.0.0 <7.30.2': 7.30.2
   'undici@>=8.0.0 <8.12.4': 8.12.4
+  'ws@>=8 <8.23.4': 8.23.4
   'zod@>=4.0.0 <4.6.6': 4.6.7
+  'svgo>css-select': 7.0.0
+  'svgo>css-what': 8.1.0
+  # d3-transition must patch the same selection prototype used by react-simple-maps.
+  'd3-zoom>d3-dispatch': ^3.0.1
+  'd3-zoom>d3-drag': ^3.0.0
+  'd3-zoom>d3-selection': ^3.0.0
+  'd3-zoom>d3-transition': ^3.0.1

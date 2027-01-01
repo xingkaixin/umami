@@ -1,6 +1,7 @@
 import { Button, Column, Grid, List, ListItem, ListSection } from '@umami/react-zen';
 import { useState } from 'react';
-import { type FieldGroup, useFields, useMessages } from '@/components/hooks';
+import { type FieldGroup, useFields, useMessages, useShare } from '@/components/hooks';
+import { allowShareSection } from '@/lib/share';
 
 export function FieldSelectForm({
   selectedFields = [],
@@ -13,6 +14,8 @@ export function FieldSelectForm({
 }) {
   const [selected, setSelected] = useState(selectedFields);
   const { t, labels } = useMessages();
+  const share = useShare();
+  const allowVisitors = !share || allowShareSection(share, 'sessions');
   const { fields, groupLabels } = useFields();
 
   const handleChange = (value: string[]) => {
@@ -25,7 +28,7 @@ export function FieldSelectForm({
   };
 
   const groupedFields = fields
-    .filter(field => field.name !== 'event')
+    .filter(field => field.name !== 'event' && (allowVisitors || field.name !== 'distinctId'))
     .reduce(
       (acc, field) => {
         const group = field.group;

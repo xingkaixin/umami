@@ -42,6 +42,7 @@ export async function getBoardShareEntityRecords({
             and(
               sql`${pixel.id} in (select value from json_each(${JSON.stringify(pixelIds)}))`,
               isNull(pixel.deletedAt),
+              sql`not exists (select 1 from website where website_id = ${pixel.id})`,
             ),
           )
       : Promise.resolve([]),
@@ -53,6 +54,7 @@ export async function getBoardShareEntityRecords({
             and(
               sql`${link.id} in (select value from json_each(${JSON.stringify(linkIds)}))`,
               isNull(link.deletedAt),
+              sql`not exists (select 1 from website where website_id = ${link.id})`,
             ),
           )
       : Promise.resolve([]),

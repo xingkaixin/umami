@@ -5,7 +5,12 @@ import { uuid } from '@/lib/crypto';
 import { getRecorderConfig, getRecorderEnabled } from '@/lib/recorder';
 import { parseRequest } from '@/lib/request';
 import { badRequest, json, ok, serverError, unauthorized } from '@/lib/response';
-import { canDeleteWebsite, canUpdateWebsite, canViewSharedWebsite } from '@/permissions';
+import {
+  canDeleteWebsite,
+  canUpdateWebsite,
+  canViewAuthenticatedWebsite,
+  canViewSharedWebsite,
+} from '@/permissions';
 import {
   createShare,
   deleteSharesByEntityId,
@@ -33,6 +38,10 @@ export async function GET(
 
   const website = await getWebsite(websiteId);
 
+  // The newest share may grant more access than the one used for this request.
+  if (website && auth.shareToken && !(await canViewAuthenticatedWebsite(auth, websiteId))) {
+    return json({ ...website, shareId: null });
+  }
   return json(website);
 }
 

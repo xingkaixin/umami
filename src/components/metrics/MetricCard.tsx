@@ -31,9 +31,9 @@ export const MetricCard = ({
   showChange = false,
 }: MetricCardProps) => {
   const reducedMotion = useReducedMotion();
-  const diff = value - change;
-  const pct = diff !== 0 ? ((value - diff) / diff) * 100 : value !== 0 ? 100 : 0;
   const x = Number(value) || 0;
+  const diff = x - change;
+  const pct = diff !== 0 ? (change / diff) * 100 : x !== 0 ? 100 : 0;
   const p = Number(pct) || 0;
 
   return (

@@ -150,7 +150,7 @@ export function getTimezone() {
 }
 
 export function parseDateValue(value: string) {
-  const match = value.match?.(/^(?<num>[0-9-]+)(?<unit>hour|day|week|month|year)$/);
+  const match = value.match?.(/^(?<num>\d+)(?<unit>hour|day|week|month|year)$/);
 
   if (!match) return null;
 
@@ -201,7 +201,7 @@ export function parseDateRange(
     const startDate = new Date(startTime ? +startTime : Number.NaN);
     const endDate = new Date(endTime ? +endTime : Number.NaN);
 
-    if (!isValid(startDate) || !isValid(endDate)) {
+    if (!isValid(startDate) || !isValid(endDate) || startDate > endDate) {
       return null;
     }
 
@@ -226,9 +226,11 @@ export function parseDateRange(
 
   const { num = 1, unit } = dateValue;
 
+  let result: DateRange;
+
   switch (unit) {
     case 'hour':
-      return {
+      result = {
         startDate: num ? subHours(startOfHour(now), num) : startOfHour(now),
         endDate: endOfHour(now),
         offset: 0,
@@ -236,8 +238,9 @@ export function parseDateRange(
         unit: unitValue || unit,
         value,
       };
+      break;
     case 'day':
-      return {
+      result = {
         startDate: num ? subDays(startOfDay(now), num) : startOfDay(now),
         endDate: endOfDay(now),
         unit: unitValue ? unitValue : num ? 'day' : 'hour',
@@ -245,8 +248,9 @@ export function parseDateRange(
         num: num || 1,
         value,
       };
+      break;
     case 'week':
-      return {
+      result = {
         startDate: num
           ? subWeeks(startOfWeek(now, { locale: dateLocale }), num)
           : startOfWeek(now, { locale: dateLocale }),
@@ -256,8 +260,9 @@ export function parseDateRange(
         num: num || 1,
         value,
       };
+      break;
     case 'month':
-      return {
+      result = {
         startDate: num ? subMonths(startOfMonth(now), num) : startOfMonth(now),
         endDate: endOfMonth(now),
         unit: unitValue ? unitValue : num ? 'month' : 'day',
@@ -265,8 +270,9 @@ export function parseDateRange(
         num: num || 1,
         value,
       };
+      break;
     case 'year':
-      return {
+      result = {
         startDate: num ? subYears(startOfYear(now), num) : startOfYear(now),
         endDate: endOfYear(now),
         unit: unitValue || 'month',
@@ -274,7 +280,16 @@ export function parseDateRange(
         num: num || 1,
         value,
       };
+      break;
   }
+
+  // A corrupted value can overflow to an Invalid Date (e.g. 999999999day), which must
+  // fall back like other invalid ranges instead of propagating to callers.
+  if (!isValid(result.startDate) || !isValid(result.endDate) || result.startDate > result.endDate) {
+    return null;
+  }
+
+  return result;
 }
 
 export function getOffsetDateRange(dateRange: DateRange, offset: number) {

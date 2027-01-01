@@ -2,16 +2,25 @@ import { Column, Grid, Heading, ListItem, Row, Select } from '@umami/react-zen';
 import { useState } from 'react';
 import { DateDisplay } from '@/components/common/DateDisplay';
 import { Panel } from '@/components/common/Panel';
-import { useDateRange, useMessages, useNavigation, useTimezone } from '@/components/hooks';
+import {
+  useDateRange,
+  useMessages,
+  useNavigation,
+  useShare,
+  useTimezone,
+} from '@/components/hooks';
 import { ChangeLabel } from '@/components/metrics/ChangeLabel';
 import { MetricsTable } from '@/components/metrics/MetricsTable';
 import { formatNumber } from '@/lib/format';
+import { allowShareSection } from '@/lib/share';
 
 export function CompareTables({ websiteId }: { websiteId: string }) {
   const [data, setData] = useState([]);
   const { timezone, toUtc } = useTimezone();
   const { dateRange, dateCompare } = useDateRange({ timezone });
   const { t, labels } = useMessages();
+  const share = useShare();
+  const allowVisitors = !share || allowShareSection(share, 'sessions');
   const {
     router,
     updateParams,
@@ -129,7 +138,7 @@ export function CompareTables({ websiteId }: { websiteId: string }) {
       label: t(labels.tags),
       path: renderPath('tag'),
     },
-  ];
+  ].filter(item => allowVisitors || item.id !== 'distinctId');
 
   const renderChange = ({ label, count }) => {
     const prev = data.find(d => d.x === label)?.y;

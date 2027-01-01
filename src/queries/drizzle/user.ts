@@ -105,6 +105,18 @@ export function deleteUser(id: string) {
     ...deleteWebsiteData(db, websiteIds),
     ...deleteOwnedEntities(db, sql`user_id = ${id} or team_id in (${teamIds})`),
     db
+      .update(report)
+      .set({
+        userId: sql`coalesce((
+          select coalesce(w.user_id, owner.user_id)
+          from website w
+          left join team_user owner on owner.team_id = w.team_id and owner.role = ${ROLES.teamOwner}
+          where w.website_id = report.website_id
+          limit 1
+        ), ${id})`,
+      })
+      .where(eq(report.userId, id)),
+    db
       .delete(report)
       .where(sql`${report.userId} = ${id} or ${report.websiteId} in (${websiteIds})`),
     db.delete(segment).where(sql`${segment.websiteId} in (${websiteIds})`),

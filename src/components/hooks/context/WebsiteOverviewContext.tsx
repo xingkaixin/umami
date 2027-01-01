@@ -65,25 +65,31 @@ export function WebsiteOverviewProvider({
       // Only hydrate metrics cache when no URL search term is active; /metrics applies search per type.
       if (!search) {
         queryClient.setQueryData(
-          ['websites:metrics', { websiteId, startAt, endAt, ...filters, type: 'path', limit: 10 }],
+          [
+            'websites:metrics',
+            { websiteId, startAt, endAt, timezone, ...filters, type: 'path', limit: 10 },
+          ],
           data.metrics.path,
         );
         queryClient.setQueryData(
           [
             'websites:metrics',
-            { websiteId, startAt, endAt, ...filters, type: 'referrer', limit: 10 },
+            { websiteId, startAt, endAt, timezone, ...filters, type: 'referrer', limit: 10 },
           ],
           data.metrics.referrer,
         );
         queryClient.setQueryData(
           [
             'websites:metrics',
-            { websiteId, startAt, endAt, ...filters, type: 'browser', limit: 10 },
+            { websiteId, startAt, endAt, timezone, ...filters, type: 'browser', limit: 10 },
           ],
           data.metrics.browser,
         );
         queryClient.setQueryData(
-          ['websites:metrics', { websiteId, startAt, endAt, ...filters, type: 'country' }],
+          [
+            'websites:metrics',
+            { websiteId, startAt, endAt, timezone, ...filters, type: 'country' },
+          ],
           data.metrics.country,
         );
       }

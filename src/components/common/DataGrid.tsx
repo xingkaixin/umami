@@ -37,6 +37,7 @@ export interface DataGridProps {
   searchDelay?: number;
   allowSearch?: boolean;
   allowPaging?: boolean;
+  onPageChange?: (page: number) => void;
   autoFocus?: boolean;
   renderActions?: () => ReactNode;
   renderEmpty?: () => ReactNode;
@@ -48,6 +49,7 @@ export function DataGrid({
   searchDelay = 600,
   allowSearch,
   allowPaging = true,
+  onPageChange,
   autoFocus,
   renderActions,
   renderEmpty = () => <Empty />,
@@ -181,7 +183,7 @@ export function DataGrid({
             pageSize={data.pageSize}
             count={data.count}
             isCapped={data.isCapped}
-            onPageChange={handlePageChange}
+            onPageChange={onPageChange ?? handlePageChange}
           />
         </Row>
       )}

@@ -18,6 +18,7 @@ import type { SessionPropertyFilter } from '@/lib/types';
 export function SegmentEditForm({
   segmentId,
   websiteId,
+  match = 'all',
   filters = [],
   sessionPropertyFilters = [],
   showFilters = true,
@@ -26,6 +27,7 @@ export function SegmentEditForm({
 }: {
   segmentId?: string;
   websiteId: string;
+  match?: string;
   filters?: any[];
   sessionPropertyFilters?: SessionPropertyFilter[];
   showFilters?: boolean;
@@ -34,11 +36,11 @@ export function SegmentEditForm({
 }) {
   const { data } = useWebsiteSegmentQuery(websiteId, segmentId);
   const { t, labels, messages, getErrorMessage } = useMessages();
-  const [currentMatch, setCurrentMatch] = useState<string>('all');
+  const [currentMatch, setCurrentMatch] = useState<string>(match);
 
   useEffect(() => {
-    setCurrentMatch((data?.parameters as any)?.match || 'all');
-  }, [data]);
+    setCurrentMatch((data?.parameters as any)?.match || match);
+  }, [data, match]);
 
   const { mutateAsync, error, isPending, touch, toast } = useUpdateQuery(
     `/websites/${websiteId}/segments${segmentId ? `/${segmentId}` : ''}`,

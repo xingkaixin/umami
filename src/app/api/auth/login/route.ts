@@ -3,11 +3,11 @@ import { ROLES } from '@/lib/constants';
 import { hash, secret } from '@/lib/crypto';
 import { createSecureToken } from '@/lib/jwt';
 import { checkPassword } from '@/lib/password';
-import { getTwoFactorAuth, getTwoFactorRequirements } from '@/queries/drizzle/twoFactor';
 import { parseRequest } from '@/lib/request';
 import { json, serviceUnavailable, unauthorized } from '@/lib/response';
 import { getTwoFactorConfigurationError, isTwoFactorConfigured } from '@/lib/two-factor/crypto';
 import { getAllUserTeams, getUserByUsername } from '@/queries/drizzle';
+import { getTwoFactorAuth, getTwoFactorRequirements } from '@/queries/drizzle/twoFactor';
 
 export async function POST(request: Request) {
   const schema = z.object({
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
   const user = await getUserByUsername(username, { includePassword: true });
 
-  if (!user || !checkPassword(password, user.password)) {
+  if (!user || !(await checkPassword(password, user.password))) {
     return unauthorized({ code: 'incorrect-username-password' });
   }
 

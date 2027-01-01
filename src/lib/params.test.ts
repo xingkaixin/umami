@@ -199,3 +199,9 @@ describe('filter value lists', () => {
     expect(filtersObjectToArray(params)).toMatchObject([{ value: 'a\\,b\\\\{1,2}' }]);
   });
 });
+
+test('keeps referrers with a non-string operator prefix intact', () => {
+  expect(filtersObjectToArray({ referrer: 't.co' })).toMatchObject([
+    { name: 'referrer', operator: OPERATORS.equals, value: ['t.co'] },
+  ]);
+});

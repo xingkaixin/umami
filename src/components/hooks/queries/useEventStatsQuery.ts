@@ -34,7 +34,7 @@ export function useEventStatsQuery(
       get(`/websites/${websiteId}/events/stats`, {
         startAt,
         endAt,
-        compareTimezone: timezone,
+        timezone,
         ...filters,
       }),
     select: response => response.data,

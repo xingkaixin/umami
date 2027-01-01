@@ -2,7 +2,7 @@ import { EVENT_COLUMNS, FILTER_COLUMNS, SEGMENT_TYPES, SESSION_COLUMNS } from '@
 import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, json, unauthorized } from '@/lib/response';
 import { fieldsParam, searchParams, withDateRange } from '@/lib/schema';
-import { canViewWebsiteSection } from '@/permissions';
+import { canViewSharedWebsiteFilters, canViewWebsiteSection } from '@/permissions';
 import { getWebsiteSegments } from '@/queries/drizzle';
 import { getValues } from '@/queries/sql';
 
@@ -50,6 +50,7 @@ export async function GET(
   let values: any[];
 
   if (SEGMENT_TYPES[type]) {
+    if (!(await canViewSharedWebsiteFilters(auth, websiteId))) return unauthorized();
     values = (await getWebsiteSegments(websiteId, type))?.data?.map(segment => ({
       value: segment.name,
     }));

@@ -16,7 +16,10 @@ import { getPixel } from '@/queries/drizzle/pixel';
 import { getShare } from '@/queries/drizzle/share';
 import { getUserTeamIds } from '@/queries/drizzle/teamUser';
 import { getUser } from '@/queries/drizzle/user';
+import { getWebsite } from '@/queries/drizzle/website';
 import { checkAuth, hasPermission, parseShareToken } from './auth';
+
+vi.mock('@/queries/drizzle/website', () => ({ getWebsite: vi.fn() }));
 
 vi.mock('@/lib/jwt', () => ({
   parseSecureToken: vi.fn(),
@@ -159,6 +162,7 @@ describe('parseShareToken', () => {
 
   beforeEach(() => {
     vi.mocked(parseToken).mockReturnValue(token as any);
+    vi.mocked(getWebsite).mockResolvedValue(null);
   });
 
   test('rejects a token whose share was deleted', async () => {
@@ -179,6 +183,7 @@ describe('parseShareToken', () => {
   });
 
   test.each([
+    [ENTITY_TYPE.website, getWebsite],
     [ENTITY_TYPE.link, getLink],
     [ENTITY_TYPE.pixel, getPixel],
   ] as const)('rejects stale shares for entity type %i', async (shareType, getEntity) => {
@@ -194,7 +199,17 @@ describe('parseShareToken', () => {
     expect(await parseShareToken(shareRequest())).toBeNull();
   });
 
+  test('rejects a link that shares its ID with a website', async () => {
+    const shareType = ENTITY_TYPE.link;
+    vi.mocked(parseToken).mockReturnValue({ ...token, shareType } as any);
+    vi.mocked(getShare).mockResolvedValue({ shareType, entityId: token.websiteId } as any);
+    vi.mocked(getLink).mockResolvedValue({ id: token.websiteId } as any);
+    vi.mocked(getWebsite).mockResolvedValue({ id: token.websiteId } as any);
+    expect(await parseShareToken(shareRequest())).toBeNull();
+  });
+
   test('uses the current share parameters', async () => {
+    vi.mocked(getWebsite).mockResolvedValue({ id: token.websiteId } as any);
     vi.mocked(getShare).mockResolvedValue({
       id: 'share-1',
       shareType: 1,

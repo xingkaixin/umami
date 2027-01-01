@@ -8,12 +8,12 @@ import {
   isTwoFactorConfigured,
 } from '@/lib/two-factor/crypto';
 import { reserveAttempt } from '@/lib/two-factor/rate-limit';
-import { isOtpReplayed } from '@/queries/drizzle/twoFactor';
 import { verifyTotp } from '@/lib/two-factor/totp';
 import {
   disableTwoFactorAuth,
   getTwoFactorAuth,
   getTwoFactorRequirements,
+  isOtpReplayed,
 } from '@/queries/drizzle/twoFactor';
 import { getUser } from '@/queries/drizzle/user';
 
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
   // Verify password
   const userWithPw = await getUser(userId, { includePassword: true });
-  if (!userWithPw || !checkPassword(password, userWithPw.password)) {
+  if (!userWithPw || !(await checkPassword(password, userWithPw.password))) {
     return badRequest({
       code: 'two-factor-error-incorrect-password',
       message: 'Incorrect password',

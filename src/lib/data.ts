@@ -31,9 +31,13 @@ export function flattenJSON(eventData: Record<string, any>): KeyValueData[] {
 }
 
 export function isValidDateValue(value: string) {
-  return (
-    typeof value === 'string' && DATETIME_REGEX.test(value) && !Number.isNaN(Date.parse(value))
-  );
+  if (typeof value !== 'string' || !DATETIME_REGEX.test(value) || Number.isNaN(Date.parse(value))) {
+    return false;
+  }
+
+  // Date.parse rolls nonexistent days into the next month. Check the local date before any offset.
+  const day = value.slice(0, 10);
+  return new Date(day).toISOString().slice(0, 10) === day;
 }
 
 export function getDataType(value: any): string {

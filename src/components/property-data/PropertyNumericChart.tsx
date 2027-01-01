@@ -20,6 +20,10 @@ import { generateTimeSeries } from '@/lib/date';
 import { formatLongNumber } from '@/lib/format';
 import type { PropertyFilter } from '@/lib/types';
 
+function formatPropertyValue(value: number) {
+  return Math.abs(value) < 1000 ? String(Number(value.toFixed(4))) : formatLongNumber(value);
+}
+
 export function PropertyNumericChart({
   source,
   websiteId,
@@ -143,23 +147,23 @@ export function PropertyNumericChart({
           <MetricCard
             label={t(labels.total)}
             value={stats?.total ?? 0}
-            formatValue={formatLongNumber}
+            formatValue={formatPropertyValue}
           />
           <MetricCard
             label={t(labels.average)}
             value={stats?.average ?? 0}
-            formatValue={formatLongNumber}
+            formatValue={formatPropertyValue}
           />
-          <MetricCard label="Median" value={stats?.median ?? 0} formatValue={formatLongNumber} />
+          <MetricCard label="Median" value={stats?.median ?? 0} formatValue={formatPropertyValue} />
           <MetricCard
             label={t(labels.max)}
             value={stats?.max ?? 0}
-            formatValue={formatLongNumber}
+            formatValue={formatPropertyValue}
           />
           <MetricCard
             label={t(labels.min)}
             value={stats?.min ?? 0}
-            formatValue={formatLongNumber}
+            formatValue={formatPropertyValue}
           />
         </MetricsBar>
       </LoadingPanel>
@@ -170,6 +174,7 @@ export function PropertyNumericChart({
       >
         {chartData && (
           <BarChart
+            formatValue={formatPropertyValue}
             chartData={chartData}
             minDate={startDate}
             maxDate={endDate}

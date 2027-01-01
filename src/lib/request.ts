@@ -17,7 +17,12 @@ import {
   parseUniversalEventPropertyFilters,
 } from '@/lib/params';
 import { badRequest, forbidden, unauthorized } from '@/lib/response';
-import { allowShareFilter, excludeShareFilterParam } from '@/lib/share';
+import {
+  allowShareFilter,
+  allowShareSection,
+  excludeShareFilterParam,
+  isVisitorFilterParam,
+} from '@/lib/share';
 import type { QueryFilters } from '@/lib/types';
 import { getWebsiteSegment } from '@/queries/drizzle';
 
@@ -81,17 +86,24 @@ export async function parseRequest(
     }
 
     if (auth?.shareToken && !allowShareFilter(auth.shareToken.parameters)) {
-      removeFilterParams(query, options?.keepParams);
-      removeFilterParams(body?.filters);
+      removeFilterParams(query, excludeShareFilterParam, options?.keepParams);
+      removeFilterParams(body?.filters, excludeShareFilterParam);
+    } else if (auth?.shareToken && !allowShareSection(auth.shareToken, 'sessions')) {
+      removeFilterParams(query, isVisitorFilterParam, options?.keepParams);
+      removeFilterParams(body?.filters, isVisitorFilterParam);
     }
   }
 
   return { url, query, body, auth, error };
 }
 
-function removeFilterParams(params?: Record<string, any>, keepParams: string[] = []) {
+function removeFilterParams(
+  params: Record<string, any> | undefined,
+  exclude: (key: string) => boolean,
+  keepParams: string[] = [],
+) {
   for (const key of Object.keys(params ?? {})) {
-    if (excludeShareFilterParam(key) && !keepParams.includes(key)) {
+    if (exclude(key) && !keepParams.includes(key)) {
       delete params[key];
     }
   }
@@ -191,14 +203,19 @@ export async function getQueryFilters(
       const cohortParams = (await getWebsiteSegment(websiteId, params.cohort))
         ?.parameters as Record<string, any>;
 
-      const { startDate, endDate } = parseDateRange(cohortParams.dateRange);
+      const range = parseDateRange(cohortParams?.dateRange);
+      if (!range) {
+        throw new Error('This cohort has an invalid date range and must be updated.');
+      }
+      const { startDate, endDate } = range;
 
       const cohortFilters = (cohortParams.filters ?? []).map(({ name, ...props }) => ({
         ...props,
         name: `cohort_${name}`,
       }));
 
-      cohortFilters.push({
+      // The action must keep the unsuffixed key when another filter uses the same field.
+      cohortFilters.unshift({
         name: `cohort_${cohortParams.action.type}`,
         operator: OPERATORS.equals,
         value: [cohortParams.action.value],

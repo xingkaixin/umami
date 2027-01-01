@@ -21,6 +21,7 @@ function trackEventListeners(target: EventTarget) {
 async function mountTracker(options?: {
   beforeSendName?: string;
   performance?: boolean;
+  readyState?: DocumentReadyState;
   fetchImpl?: (...args: any[]) => any;
 }) {
   const script = document.createElement('script');
@@ -35,7 +36,7 @@ async function mountTracker(options?: {
 
   Object.defineProperties(document, {
     currentScript: { configurable: true, value: script },
-    readyState: { configurable: true, value: 'complete' },
+    readyState: { configurable: true, value: options?.readyState ?? 'complete' },
   });
 
   const fetchMock = vi.fn(
@@ -343,4 +344,16 @@ describe('tracker CLS performance', () => {
 
     expect(performancePayloads(fetchMock)).toMatchObject([{ cls: 0.12 }]);
   });
+});
+
+test('tracks a route change after DOMContentLoaded while images are loading', async () => {
+  vi.useFakeTimers();
+  const { fetchMock } = await mountTracker({ readyState: 'interactive' });
+  expect(fetchMock).not.toHaveBeenCalled();
+  document.dispatchEvent(new Event('DOMContentLoaded'));
+  history.replaceState(null, '', '/next');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(
+    fetchMock.mock.calls.map(([, init]) => new URL(JSON.parse(init.body).payload.url).pathname),
+  ).toEqual(['/', '/next']);
 });

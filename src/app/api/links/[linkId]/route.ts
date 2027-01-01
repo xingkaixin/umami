@@ -50,7 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ lin
     return Response.json(result);
   } catch (e) {
     if (isUniqueConstraintError(e, 'link.slug')) {
-      return badRequest({ message: 'That slug is already taken.' });
+      return badRequest({ code: 'duplicate-slug', message: 'That slug is already taken.' });
     }
 
     return serverError(e);

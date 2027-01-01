@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { isUniqueConstraintError } from '@/db/errors';
 import { uuid } from '@/lib/crypto';
 import { isEntityIdInUse } from '@/lib/entity';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { badRequest, json, unauthorized } from '@/lib/response';
+import { badRequest, json, serverError, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
 import { createPixel, getUserPixels } from '@/queries/drizzle';
@@ -62,7 +63,12 @@ export async function POST(request: Request) {
     data.userId = auth.user.id;
   }
 
-  const result = await createPixel(data);
-
-  return json(result);
+  try {
+    return json(await createPixel(data));
+  } catch (e) {
+    if (isUniqueConstraintError(e, 'pixel.slug')) {
+      return badRequest({ code: 'duplicate-slug', message: 'That slug is already taken.' });
+    }
+    return serverError(e);
+  }
 }

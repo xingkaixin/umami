@@ -7,6 +7,7 @@ const mockUseBoard = vi.fn();
 
 vi.mock('@/components/hooks', () => ({
   useBoard: () => mockUseBoard(),
+  useShare: () => null,
   useFilters: () => ({
     filters: [],
     eventPropertyFilters: [],

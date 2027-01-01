@@ -17,6 +17,13 @@ export async function POST(request: Request) {
     return unauthorized();
   }
 
+  if (
+    body.parameters.fields?.includes('distinctId') &&
+    !(await canViewWebsiteSection(auth, websiteId, 'sessions'))
+  ) {
+    return unauthorized();
+  }
+
   const parameters = await setWebsiteDate(websiteId, body.parameters);
   const filters = await getQueryFilters(body.filters, websiteId);
 

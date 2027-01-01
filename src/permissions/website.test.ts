@@ -351,3 +351,8 @@ describe('canTransferWebsiteToTeam', () => {
     ).resolves.toBe(false);
   });
 });
+
+test('list charts require a traffic section on the share', async () => {
+  const shareToken = { websiteId: 'a', parameters: { performance: true } } as any;
+  await expect(canViewBatchWebsites({ shareToken }, ['a'])).resolves.toEqual([]);
+});

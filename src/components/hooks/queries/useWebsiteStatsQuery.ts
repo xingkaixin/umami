@@ -37,7 +37,7 @@ export function useWebsiteStatsQuery(
         compare,
         startAt,
         endAt,
-        compareTimezone: timezone,
+        timezone,
         ...filters,
       }),
     ...options,
