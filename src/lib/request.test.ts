@@ -238,3 +238,10 @@ test('shares without Sessions cannot filter by visitor ID or session properties'
   );
   expect(body.filters).toEqual({ country: 'US' });
 });
+
+test('rejects an invalid saved cohort date range', async () => {
+  vi.mocked(getWebsiteSegment).mockResolvedValue({ parameters: { dateRange: 'invalid' } } as any);
+  await expect(
+    getQueryFilters({ startAt: '100', endAt: '200', cohort: 'bad' }, 'website-1'),
+  ).rejects.toThrow('invalid date range');
+});

@@ -85,7 +85,7 @@ export async function getColumnFilters(
     const required =
       baseName === 'eventType' ||
       (!cohort && key === filters.searchKey) ||
-      (cohort && name === options.cohortActionName);
+      (cohort && key === options.cohortActionName);
     (match === 'any' && !required ? (segment ? segmentAlternatives : alternatives) : all).push(
       `(${condition})`,
     );

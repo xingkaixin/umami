@@ -203,14 +203,19 @@ export async function getQueryFilters(
       const cohortParams = (await getWebsiteSegment(websiteId, params.cohort))
         ?.parameters as Record<string, any>;
 
-      const { startDate, endDate } = parseDateRange(cohortParams.dateRange);
+      const range = parseDateRange(cohortParams?.dateRange);
+      if (!range) {
+        throw new Error('This cohort has an invalid date range and must be updated.');
+      }
+      const { startDate, endDate } = range;
 
       const cohortFilters = (cohortParams.filters ?? []).map(({ name, ...props }) => ({
         ...props,
         name: `cohort_${name}`,
       }));
 
-      cohortFilters.push({
+      // The action must keep the unsuffixed key when another filter uses the same field.
+      cohortFilters.unshift({
         name: `cohort_${cohortParams.action.type}`,
         operator: OPERATORS.equals,
         value: [cohortParams.action.value],
